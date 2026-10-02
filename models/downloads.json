@@ -1,0 +1,18 @@
+{
+  "models": [
+    {
+      "revision": "a45b9f5c0b374e0f31c20559ab8d25c92d627a8c",
+      "repository": "cometkim/Qwen3.8-27B-nvfp4qat-NInfer",
+      "file": "qwen3_8_27b_nvfp4qat.ninfer",
+      "sha256": "8b86901a8cd2a297a3d737e470c793b67e5ce65b49131c48c2f2f0b346fd943c",
+      "bytes": 18638510576
+    },
+    {
+      "revision": "133a3cb40146dbbf7a51e9f1d54d012c9c482cfd",
+      "repository": "CaptainArni/Swift-1.5-Qwen3.8-27B-NInfer",
+      "file": "qwen3_8_27b_nvfp4swift15.ninfer",
+      "sha256": "683f5086a0e24e9b7c5caad256d373e13eff4e0491564f5b8c2acde33e52a11e",
+      "bytes": 22783241220
+    }
+  ]
+}

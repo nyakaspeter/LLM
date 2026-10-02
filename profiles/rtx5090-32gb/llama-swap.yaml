@@ -1,0 +1,56 @@
+# Portable llama-swap v260 + NInfer Windows 0.9.1.
+# Two models, one loaded at a time. Context includes input and output.
+healthCheckTimeout: 300
+logLevel: info
+logToStdout: both
+captureBuffer: 0
+globalTTL: 0
+unloadTimeout: 10
+sendLoadingState: false
+startPort: 5800
+models:
+  'qwen3.8-27b':
+    name: 'Qwen3.8 27B'
+    cmd: >-
+      ./runtimes/ninfer-windows-0.9.1-win64-cuda131/ninfer-serve.exe ./models/qwen3_8_27b_nvfp4qat.ninfer --host 127.0.0.1 --port ${PORT} --model-id qwen3.8-27b --max-context 262144 --kv-capacity 262144 --kv-dtype fp8 --max-concurrency 1 --prefill-chunk 8192 --spec dflash2 --draft-tokens 11 --vision --preserve-thinking --default-max-tokens 32768 --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --frequency-penalty 0.0 --device-state-slots 0 --host-state-slots 1 --host-kv-mib 256 --max-shared-prefixes 7 --max-private-continuations 8 --max-long-anchors-per-continuation 4 --pending-timeout-ms 600000 --media-cache-mib 256 --media-live-mib 512 --request-log-jsonl ./profiles/rtx5090-32gb/logs/qwen3.8-27b-requests.jsonl --lm-head-draft
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /v1/models
+    capabilities:
+      in: [text, image]
+      out: [text]
+      tools: true
+      context: 262144
+      disableAuto: true
+    metadata:
+      contextWindow: 262144
+      maxTokens: 32768
+      kv: 'fp8'
+      speculation: 'dflash2'
+  'swift-1.5':
+    name: 'Swift 1.5'
+    cmd: >-
+      ./runtimes/ninfer-windows-0.9.1-win64-cuda131/ninfer-serve.exe ./models/qwen3_8_27b_nvfp4swift15.ninfer --host 127.0.0.1 --port ${PORT} --model-id swift-1.5 --max-context 262144 --kv-capacity 262144 --kv-dtype fp8 --max-concurrency 1 --prefill-chunk 4096 --spec dflash2 --draft-tokens 9 --vision --preserve-thinking --default-max-tokens 32768 --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --frequency-penalty 0.0 --device-state-slots 0 --host-state-slots 1 --host-kv-mib 256 --max-shared-prefixes 7 --max-private-continuations 8 --max-long-anchors-per-continuation 4 --pending-timeout-ms 600000 --media-cache-mib 256 --media-live-mib 512 --request-log-jsonl ./profiles/rtx5090-32gb/logs/swift-1.5-requests.jsonl
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /v1/models
+    capabilities:
+      in: [text, image]
+      out: [text]
+      tools: true
+      context: 262144
+      disableAuto: true
+    metadata:
+      contextWindow: 262144
+      maxTokens: 32768
+      kv: 'fp8'
+      speculation: 'dflash2'
+routing:
+  router:
+    use: group
+    settings:
+      groups:
+        single-gpu:
+          swap: true
+          exclusive: true
+          members:
+            - 'qwen3.8-27b'
+            - 'swift-1.5'

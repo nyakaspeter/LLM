@@ -1,0 +1,10 @@
+/models/*
+!/models/downloads.json
+/runtimes/*
+!/runtimes/downloads.json
+/profiles/CURRENT
+/.downloads/
+/profiles/*/logs/
+/profiles/*/testing/
+/profiles/*/power-limit.json
+*.tmp

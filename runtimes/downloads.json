@@ -1,0 +1,19 @@
+{
+  "runtimes": [
+    {
+      "directory": "ninfer-windows-0.9.1-win64-cuda131",
+      "url": "https://github.com/natpate/ninfer-windows/releases/download/v0.9.1/ninfer-windows-0.9.1-win64-cuda131.zip",
+      "executable": "ninfer-serve.exe",
+      "sha256": "d05f9df73feb43b47de23cb09ee9b9e79b040afb8d73ae30a0f4c93dea379060",
+      "name": "ninfer"
+    },
+    {
+      "name": "llama-swap",
+      "version": "260",
+      "directory": "llama-swap-260-windows-amd64",
+      "executable": "llama-swap.exe",
+      "url": "https://github.com/mostlygeek/llama-swap/releases/download/v260/llama-swap_260_windows_amd64.zip",
+      "sha256": "2a4dfa662eddf88d4ebf3a05cb842a06e313a60f7f8c1642e155448fcab7c480"
+    }
+  ]
+}
