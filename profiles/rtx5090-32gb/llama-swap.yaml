@@ -4,7 +4,7 @@ healthCheckTimeout: 300
 logLevel: info
 logToStdout: both
 captureBuffer: 0
-globalTTL: 0
+globalTTL: 3600 # Unload models after one hour idle.
 unloadTimeout: 10
 sendLoadingState: false
 startPort: 5800
