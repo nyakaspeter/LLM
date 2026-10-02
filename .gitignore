@@ -6,5 +6,4 @@
 /.downloads/
 /profiles/*/logs/
 /profiles/*/testing/
-/profiles/*/power-limit.json
 *.tmp

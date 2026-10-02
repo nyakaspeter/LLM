@@ -14,6 +14,14 @@
       "executable": "llama-swap.exe",
       "url": "https://github.com/mostlygeek/llama-swap/releases/download/v260/llama-swap_260_windows_amd64.zip",
       "sha256": "2a4dfa662eddf88d4ebf3a05cb842a06e313a60f7f8c1642e155448fcab7c480"
+    },
+    {
+      "name": "ninfer-3090-ashalliants",
+      "version": "0.12.0-rtx3090",
+      "directory": "ninfer-rtx3090-windows-0.12.0/ninfer-rtx3090-windows-x64-0.12.0-rtx3090",
+      "executable": "ninfer-serve.exe",
+      "url": "https://github.com/ashalliants/ninfer-3090/releases/download/v0.12.0-rtx3090/ninfer-rtx3090-windows-x64-0.12.0-rtx3090.zip",
+      "sha256": "f0e98796561633609087141587905450c0704885904c4d8b89e94725d857b42d"
     }
   ]
 }
