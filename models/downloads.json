@@ -27,6 +27,13 @@
       "file": "Swift-1.5-Qwen3.8-27b.ninfer",
       "bytes": 20437521664,
       "sha256": "7a8d0c2f73126e12cadf27dc79bbd6da7f72a0130f4346e1cfec7328cc9783d2"
+    },
+    {
+      "repository": "wacomctl672/Swift-1.5-Qwen3.8-27B-Uncensored-ninfer3090",
+      "revision": "6f8b1244bbcd8ebdb97235d5072816c5e82d2e33",
+      "file": "swift_1_5_qwen3_8_27b.ninfer",
+      "bytes": 18982457856,
+      "sha256": "4748870ccf2190ee769db4d44e734daa861961d7dfe0d24b6bee14f021baa8a6"
     }
   ]
 }

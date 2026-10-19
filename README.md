@@ -12,11 +12,11 @@ Inspect hardware and workload before downloading. Research current primary model
 
 Download and verify only the selected artifacts; preserve original filenames and record model revisions/hashes in models/downloads.json and runtime versions/URLs/hashes in runtimes/downloads.json. Use resumable downloads. Keep existing verified weights until replacements pass verification. Model weights and runtime binaries live under the shared root models/ and runtimes/ folders, so multiple profiles can reuse identical artifacts. Keep different runtime versions in distinct directories. The shared launcher uses llama-swap v260 at `runtimes/llama-swap-260-windows-amd64/llama-swap.exe`; its path is defined directly in scripts/Start-Server.ps1.
 
-The tracked manifests in `models/downloads.json` and `runtimes/downloads.json` describe available artifacts, including llama-swap. Keep these JSON catalogs minimal: model source, revision, original filename, size and hash; runtime name/version, download URL, directory, executable and hash. Do not add selection status, preset lists, redundant local paths, tuning results or commentary. Presets belong in the profile YAML and findings in its documentation. Download only artifacts selected for this PC. Binary contents remain ignored by Git; manifests are shared so multiple profiles can reuse the same downloads.
+The tracked manifests in `models/downloads.json` and `runtimes/downloads.json` describe available artifacts, including llama-swap. Keep these JSON catalogs minimal: model source, revision, original filename, size and hash (the local folder is derived from the source); runtime name/version, download URL, directory, executable and hash. Do not add selection status, preset lists, redundant local paths, tuning results or commentary. Presets belong in the profile YAML and findings in its documentation. Download only artifacts selected for this PC. Binary contents remain ignored by Git; manifests are shared so multiple profiles can reuse the same downloads.
 
 ## Files and profiles
 
-The root contains generic docs, launcher scripts and shared artifact folders. Keep model files directly in `models/`, preserving their original filenames without model subfolders; prefix supporting license/metadata files with the model filename when needed. Keep runtime versions in separate `runtimes/` directories. Binaries are ignored by Git; `downloads.json` manifests track revisions and hashes. Machine-specific configuration and findings belong under `profiles/<pc-or-hardware>/`:
+The root contains generic docs, launcher scripts and shared artifact folders. Keep each model in `models/<owner>/<repository>/`, mirroring its `repository` entry in `models/downloads.json`, with the weights and supporting license/metadata files under their original upstream filenames. Two models may therefore share a filename. Keep runtime versions in separate `runtimes/` directories. Binaries are ignored by Git; `downloads.json` manifests track revisions and hashes. Machine-specific configuration and findings belong under `profiles/<pc-or-hardware>/`:
 
 - `llama-swap.yaml`: the model/backend configurations for this profile, tracked so settings can be synced between PCs. Review profile changes before committing or pulling.
 - `OPTIMIZATION.md`: hardware/model-specific tuning methodology and assumptions. The general reference procedure lives in `docs/OPTIMIZATION.md`.
@@ -28,7 +28,7 @@ The root contains generic docs, launcher scripts and shared artifact folders. Ke
 
 A profile can contain multiple model presets in its llama-swap.yaml. See that profile's OPTIMIZATION.md for preset names, measured limits, tuning results and usage.
 
-YAML commands run from the repository root, so use paths such as `./models/<original-filename>` and `./runtimes/<runtime-version>/<executable>`; request logs belong under `./profiles/<profile-name>/logs/`. Each model can use a different compatible backend; confirm API endpoints, health checks and shutdown behavior. llama-swap is the common routing layer.
+YAML commands run from the repository root, so use paths such as `./models/<owner>/<repository>/<original-filename>` and `./runtimes/<runtime-version>/<executable>`; request logs belong under `./profiles/<profile-name>/logs/`. Each model can use a different compatible backend; confirm API endpoints, health checks and shutdown behavior. llama-swap is the common routing layer.
 
 ## Start and stop
 

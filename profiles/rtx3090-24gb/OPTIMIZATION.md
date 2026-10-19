@@ -1,6 +1,6 @@
 # RTX 3090 24 GB: Qwen3.8 27B and Swift 1.5 on Windows
 
-Current selection (2026-10-19): the two tuned Qwen3.8 27B presets at 168K/256K, plus standard Swift 1.5 27B at 256K/MTP with original embeddings. Original preset IDs/display names and default host cache are preserved. Earlier selections below are historical; see the latest restore section.
+Current selection (2026-10-19): Qwen3.8 27B at 168K/DFlash2 and 256K/MTP, regular Swift 1.5 at 256K/MTP, plus uncensored Swift 1.5 at 168K/DFlash2 and 256K/MTP. Earlier selections below are historical; see the latest addition section.
 
 Model files now live directly in `models/` under their original filenames. Swift's supporting files use the `Swift-1.5-Qwen3.8-27b.ninfer.` prefix. Revisions and hashes remain in `models/downloads.json`. This profile's 315 W `power-limit.json` is tracked in Git and still applies only to its matching GPU UUID. Historical log/backup paths retain their original layout; update model paths before restoring an older YAML backup.
 
@@ -553,3 +553,76 @@ The wrapper remains a direct router child throughout startup/retries and owns th
 Verification: native fake-engine tests exercised the full ladder, supplied budgets, disabled cache, unrelated errors and post-listening failure; only pin failures before listening retried, exit codes propagated, active-context arguments retained. A real 168K request failed default host pinning and recovered at 6144 MiB (before the user added the 8192 rung); API request succeeded. Startup power stayed 350 W, loaded power 315 W, manual unload restored 350 W with no engine remaining. Additional final-ladder live results are retained under logs/host-fallback-*/.
 
 Final-ladder live verification: default 8.90 GiB pinning failed, the 8192 MiB retry loaded successfully, and the original request returned HTTP 200. Switching to the 256K model also passed. Killing the loaded router removed the wrapper/engine and restored 350 W. No test servers were left running.
+
+## Uncensored Swift 1.5 added (2026-10-19; current)
+
+Two additional presets use wacomctl672/Swift-1.5-Qwen3.8-27B-Uncensored-ninfer3090, pinned revision 6f8b1244bbcd8ebdb97235d5072816c5e82d2e33. Original filename models/swift_1_5_qwen3_8_27b.ninfer, size 18,982,457,856 bytes, verified SHA256 4748870ccf2190ee769db4d44e734daa861961d7dfe0d24b6bee14f021baa8a6. Model card, license, notice and conversion metadata are stored beside the artifact.
+
+swift-1.5-uncensored-168k copies qwen3.8-27b-168k inference settings: 172032 context/KV capacity, rk4v4, DFlash2 K7, proposal head, n-gram K15/min-match12, chunk4096, cuBLAS, FP16 GDN, CUDA graphs and overlay vision. swift-1.5-uncensored-256k copies regular swift-1.5-256k: 262144 context/KV capacity, rk4v4, MTP K4, proposal head, n-grams disabled and chunk1024 (later raised to 4096; see below). Sampling, 32K default output allowance, host-cache fallback wrapper, queue limits and routing membership follow the existing presets. Both direct tests loaded at the default host-cache setting without fallback. Existing three profile blocks are unchanged.
+
+The supplied uncensored conversion stores text/token_embedding as q4_g64_fp16 and text/output_head as q6_g64_fp16; regular Swift stores both at Q8. No additional runtime embedding/head requantization is enabled. These are different supplied artifacts: this work establishes compatibility and narrow functional checks, not broad quality equivalence.
+
+### Validation
+
+Both passed arithmetic, vision fixture and 1080p code screenshot, streamed reasoning, streamed exact tool arguments, tool-result round trip with over 20K cached tokens, and near-limit retrieval at 5/50/95 percent depth with sustained 2048-token output plus cached follow-up. One warmup discarded and three measured 20K refactor probes per preset; fixed seed42, existing sampling.
+
+- swift-1.5-uncensored-168k: median short-fixture prefill 2720 tok/s, decode 157.3 tok/s, total 10.72s. Near-limit input 166,683, output 2,048, prefill 114.50s, decode 119.0 tok/s. Minimum sampled free VRAM 1449 MiB.
+- swift-1.5-uncensored-256k: median short-fixture prefill 2138 tok/s, decode 127.9 tok/s, total 13.47s. Near-limit input 258,669, output 2,048, prefill 258.96s, decode 71.1 tok/s. Minimum sampled free VRAM 2026 MiB.
+
+Production YAML validated as five models. Actual-router checks passed Qwen168K -> uncensored168K -> uncensored256K -> regular Swift256K, with vision/tools/streaming and exactly one backend after each switch; unload and Qwen168K reload passed. Temporary router/engines were stopped. Direct tests used the unchanged observed 350W limit; no power settings were changed. Timings vary with workload and power limits. Full 32K output at near-limit input, video, combined near-limit images/text, concurrency and broad coding quality were not tested. Context includes input plus reasoning/output.
+
+Evidence, arguments, raw requests/responses, GPU samples, hash, summary.json, production-check.json and configuration/catalog backups are under logs/2026-10-19/swift-uncensored/. Harnesses are under testing/swift-uncensored-oct19/. Rollback: remove only these two YAML entries and routing memberships and their model catalog record; preserve any later unrelated edits. Existing weights remain intact. Runtime, launcher, other hardware profile and power configuration unchanged. No commit or push.
+
+## Uncensored Swift 256K prefill chunk 4096 (2026-10-19; current)
+
+swift-1.5-uncensored-256k now uses prefill chunk 4096 instead of 1024; all other arguments are unchanged. Chunk 1024 was copied from regular Swift 256K, whose Q8 embeddings/output head leave little VRAM. The uncensored artifact's Q4 embeddings/Q6 head match the size of the Qwen artifact, which already runs 256K at chunk 4096. The user fixed MTP K4, DFlash2 K7 with n-gram 15/min-match 12, and no chunk above 4096, so the 168K uncensored preset (already at those settings and chunk 4096) was not retuned.
+
+Same-session comparison, 350 W actual limit, 20,182-token fixture, one warmup discarded, median of three:
+
+| Chunk | 20K prefill tok/s | 20K decode tok/s | Median total s | Copy / reasoning / fresh-code tok/s | Minimum sampled free VRAM |
+|---:|---:|---:|---:|---|---:|
+| 1024 | 2141 | 127 | 13.5 | 177 / 91 / 129 | 2396 MiB |
+| 4096 | 2729 | 119 | 11.7 | 177 / 91 / 129 | 2042 MiB |
+
+Near-limit validation at chunk 4096: 258,664 fresh input + 2,048 output tokens; prefill 232.5 s (was 258.96 s at chunk 1024), sustained decode 71.3 tok/s. Markers at 5/50/95 percent retrieved; follow-up reused 260,711 of 260,736 tokens and retrieved all markers. Vision fixtures passed. Minimum sampled free VRAM across the long run 1553 MiB. The 20K refactor decode difference is within prior run-to-run spread; mixed-workload decode was identical.
+
+Evidence is under logs/2026-10-19/uncensored-tune/ (before.yaml, before-OPTIMIZATION.md, summary.json, per-trial arguments/requests/responses/GPU samples). Harness: testing/tune-uncensored-oct19/. Rollback: set this preset's --prefill-chunk back to 1024.
+
+Remaining chunk-1024 presets are VRAM-bound: regular swift-1.5-168k failed startup at chunk 4096 (5.20 GB runtime reservation requested, 4.54 GB available; logs/2026-10-19/swift-q4-dflash/graphs-c4096-stdout.log), and regular swift-1.5-256k had only 382-416 MiB free at chunks 4096/2048.
+
+## Regular Swift 1.5 168K: Q4 embeddings and chunk retest (2026-10-19; current)
+
+swift-1.5-168k (Swift 1.5 27B 168K) uses the regular Swift artifact with DFlash2 K7, n-gram 15/min-match 12, chunk 1024, rk4v4 and the load-time --embedding-q4 override. The user approved Q4 embeddings for this preset only, because DFlash2 at 168K does not otherwise fit; the earlier "rejected embedding quantization" statement applies to regular Swift 256K, which keeps Q8 embeddings. The output head stays Q8 (DFlash2 is incompatible with head requantization). Evidence for its addition is under logs/2026-10-19/swift-q4-dflash/. "(Q4 embeddings)" was removed from its display name.
+
+Chunk retest, same session, idle desktop (~1.0-1.1 GiB used by Windows/apps), runtime reservation required vs available:
+
+| Chunk | Result | 20K prefill tok/s | 20K decode tok/s | Copy / reasoning / code tok/s | Minimum sampled free VRAM |
+|---:|---|---:|---:|---|---:|
+| 1024 | loads | 2092 | 152 | 428 / 100 / 148 | 1226 MiB |
+| 2048 | loaded once (854 MiB startup free), then failed the next load: 4.93 GB required, 4.87 GB available | 2513 | 160 | 432 / 100 / 141 | 976 MiB |
+| 3072 | failed: 5.07 GB required, 4.91 GB available | - | - | - | - |
+| 4096 | failed: 5.20 GB required, 4.94 GB available | - | - | - | - |
+
+Chunk 2048 would give about 20 percent faster prefill but sits within desktop VRAM variance and can fail to start, so chunk 1024 is retained. Evidence: logs/2026-10-19/uncensored-tune/s168-q4-*.
+
+## Regular Swift 1.5 256K prefill chunk 2048 (2026-10-19; current)
+
+swift-1.5-256k now uses prefill chunk 2048 instead of 1024 (Q8 embeddings/head unchanged, MTP K4). Each candidate was loaded twice in a row; both loads succeeded for 2048 and 4096.
+
+| Chunk | 20K prefill tok/s | 20K decode tok/s | Startup free VRAM | Minimum sampled free VRAM |
+|---:|---:|---:|---:|---:|
+| 1024 (earlier run) | 2154 | 125 | - | 692 MiB |
+| 2048 | 2549 | 123 | ~368 MiB | 498 MiB |
+| 4096 | 2725 | 131 | 172-250 MiB | 264 MiB |
+
+Chunk 4096 leaves too little room for desktop GPU use and was not selected. Chunk 2048 near-limit validation: 258,668 input + 2,048 output tokens, prefill 236.5 s (was 258.49 s), decode 69.3 tok/s, markers at 5/50/95 percent retrieved, follow-up reused 260,715 tokens, vision passed, minimum sampled free VRAM 461 MiB. This is now the tightest preset; close GPU-heavy desktop apps if it fails to load. Rollback: set its --prefill-chunk back to 1024. Evidence: logs/2026-10-19/uncensored-tune/s256-*.
+
+## Model folder layout (2026-10-19; current)
+
+Models now live in models/<owner>/<repository>/ (the catalog source) under their original upstream filenames, including sidecars: the earlier `<model>.` prefixes on LICENSE, LICENSE-APACHE-2.0, NOTICE, README.md and artifact-manifest.json were removed; *.ninfer.conversion.json files were already upstream names. Both profile YAMLs, README.md and docs/OPTIMIZATION.md were updated; file sizes were checked against the pinned upstream listings. Older sections and archived YAML backups above still reference the flat models/ paths; adjust model paths before restoring one.
+
+## Uncensored Swift chat template override (2026-10-19; current)
+
+Problem: OpenAI-style clients (for example the DeepSeek harness) failed on both uncensored presets with `invalid_prompt ... Unexpected message role`. The uncensored artifact embeds the stock upstream Qwen3.8/Swift template (8952 bytes, identical to d0xin, ukisai and Qwen chat_template.jinja on Hugging Face). That template rejects the `developer` role and any system message after the first ("System message must be at the beginning"). The WarlaxZ Qwen and hamixdd Swift artifacts embed a NInfer-patched variant of the same template that maps `developer` to system, allows later system/developer messages, and handles continue_final_message and tool-only histories.
+
+Fix: both uncensored presets pass `--chat-template ./profiles/rtx3090-24gb/chat-templates/qwen3.8-27b-ninfer.jinja`, the patched template extracted verbatim from the WarlaxZ artifact (identical to hamixdd's apart from line endings). The base Qwen3.8 template is shared by all three models, so prompt formatting is unchanged for system/user/assistant/tool conversations (offline renders identical). Verified live: built-in template reproduced the client error for developer-first, mid-conversation system and developer+tools requests; with the override all three returned correct answers, including a valid tool call. Evidence: logs/2026-10-19/template-fix/; harness testing/template-oct19/. Rollback: remove the --chat-template argument from the two uncensored presets.
