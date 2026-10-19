@@ -12,7 +12,7 @@ models:
   'qwen3.8-27b-168k':
     name: 'Qwen3.8 27B 168K'
     cmd: >-
-      ./runtimes/ninfer-rtx3090-windows-0.16.0/ninfer-rtx3090-windows-x64-0.16.0-rtx3090/ninfer-serve.exe ./models/qwen3_8_27b.ninfer --host 127.0.0.1 --port ${PORT} --model-id qwen3.8-27b-168k --max-context 172032 --kv-capacity 172032 --max-concurrency 1 --prefill-chunk 4096 --kv-dtype rk4v4 --gdn-state-fp16 --prefill-cublas --vision --vision-residency overlay --preserve-thinking --default-max-tokens 32768 --device-state-slots 0 --spec dflash2 --draft-tokens 7 --lm-head-draft --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --request-log-jsonl ./profiles/rtx3090-24gb/logs/qwen3.8-27b-168k-requests.jsonl --ngram-draft-tokens 15 --ngram-min-match 12 --max-pending-requests 16 --pending-timeout-ms 600000
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Start-NInfer-3090.ps1 ./runtimes/ninfer-rtx3090-windows-0.16.0/ninfer-rtx3090-windows-x64-0.16.0-rtx3090/ninfer-serve.exe ./models/qwen3_8_27b.ninfer --host 127.0.0.1 --port ${PORT} --model-id qwen3.8-27b-168k --max-context 172032 --kv-capacity 172032 --max-concurrency 1 --prefill-chunk 4096 --kv-dtype rk4v4 --gdn-state-fp16 --prefill-cublas --vision --vision-residency overlay --preserve-thinking --default-max-tokens 32768 --device-state-slots 0 --spec dflash2 --draft-tokens 7 --lm-head-draft --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --request-log-jsonl ./profiles/rtx3090-24gb/logs/qwen3.8-27b-168k-requests.jsonl --ngram-draft-tokens 15 --ngram-min-match 12 --max-pending-requests 16 --pending-timeout-ms 600000
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /v1/models
     capabilities:
@@ -29,7 +29,7 @@ models:
   'qwen3.8-27b-256k':
     name: 'Qwen3.8 27B 256K'
     cmd: >-
-      ./runtimes/ninfer-rtx3090-windows-0.16.0/ninfer-rtx3090-windows-x64-0.16.0-rtx3090/ninfer-serve.exe ./models/qwen3_8_27b.ninfer --host 127.0.0.1 --port ${PORT} --model-id qwen3.8-27b-256k --max-context 262144 --kv-capacity 262144 --max-concurrency 1 --prefill-chunk 4096 --kv-dtype rk4v4 --gdn-state-fp16 --prefill-cublas --vision --vision-residency overlay --preserve-thinking --default-max-tokens 32768 --device-state-slots 0 --spec mtp --draft-tokens 4 --lm-head-draft --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --request-log-jsonl ./profiles/rtx3090-24gb/logs/qwen3.8-27b-256k-requests.jsonl --ngram-draft-tokens 0 --max-pending-requests 16 --pending-timeout-ms 600000
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Start-NInfer-3090.ps1 ./runtimes/ninfer-rtx3090-windows-0.16.0/ninfer-rtx3090-windows-x64-0.16.0-rtx3090/ninfer-serve.exe ./models/qwen3_8_27b.ninfer --host 127.0.0.1 --port ${PORT} --model-id qwen3.8-27b-256k --max-context 262144 --kv-capacity 262144 --max-concurrency 1 --prefill-chunk 4096 --kv-dtype rk4v4 --gdn-state-fp16 --prefill-cublas --vision --vision-residency overlay --preserve-thinking --default-max-tokens 32768 --device-state-slots 0 --spec mtp --draft-tokens 4 --lm-head-draft --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --request-log-jsonl ./profiles/rtx3090-24gb/logs/qwen3.8-27b-256k-requests.jsonl --ngram-draft-tokens 0 --max-pending-requests 16 --pending-timeout-ms 600000
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /v1/models
     capabilities:
@@ -46,7 +46,7 @@ models:
   'swift-1.5-256k':
     name: 'Swift 1.5 27B 256K'
     cmd: >-
-      ./runtimes/ninfer-rtx3090-windows-0.16.0/ninfer-rtx3090-windows-x64-0.16.0-rtx3090/ninfer-serve.exe ./models/Swift-1.5-Qwen3.8-27b.ninfer --host 127.0.0.1 --port ${PORT} --model-id swift-1.5-256k --max-context 262144 --kv-capacity 262144 --max-concurrency 1 --prefill-chunk 1024 --kv-dtype rk4v4 --gdn-state-fp16 --prefill-cublas --vision --vision-residency overlay --preserve-thinking --default-max-tokens 32768 --device-state-slots 0 --spec mtp --draft-tokens 4 --lm-head-draft --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --request-log-jsonl ./profiles/rtx3090-24gb/logs/swift-1.5-256k-requests.jsonl --ngram-draft-tokens 0 --max-pending-requests 16 --pending-timeout-ms 600000
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Start-NInfer-3090.ps1 ./runtimes/ninfer-rtx3090-windows-0.16.0/ninfer-rtx3090-windows-x64-0.16.0-rtx3090/ninfer-serve.exe ./models/Swift-1.5-Qwen3.8-27b.ninfer --host 127.0.0.1 --port ${PORT} --model-id swift-1.5-256k --max-context 262144 --kv-capacity 262144 --max-concurrency 1 --prefill-chunk 1024 --kv-dtype rk4v4 --gdn-state-fp16 --prefill-cublas --vision --vision-residency overlay --preserve-thinking --default-max-tokens 32768 --device-state-slots 0 --spec mtp --draft-tokens 4 --lm-head-draft --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --request-log-jsonl ./profiles/rtx3090-24gb/logs/swift-1.5-256k-requests.jsonl --ngram-draft-tokens 0 --max-pending-requests 16 --pending-timeout-ms 600000
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /v1/models
     capabilities:
