@@ -36,7 +36,7 @@ Run START.bat. It calls scripts/Start-Server.ps1 in the same CMD window. API: ht
 
 All profiles set `globalTTL: 3600` in their `llama-swap.yaml`: models automatically unload after one hour idle, freeing their VRAM and process memory. llama-swap stays running and reloads the requested model on the next request, which incurs a loading delay and starts with an empty inference cache. Energy savings depend on GPU/driver idle behavior. Set `globalTTL: 0` to disable idle unloading, or use a model's `ttl` setting to override the profile default.
 
-Press any key to stop the server and restore configured GPU power limits. Closing the window stops the server; the hidden elevated helper attempts power restoration after owner exit. Restoration requires the helper to remain alive. No power limit is applied without the selected profile's enabled, matching configuration.
+Starting the launcher leaves the GPU power limit unchanged. The hidden elevated helper applies the configured limit within about half a second of a configured model backend process starting and restores the previous limit when the last model process exits, including after the one-hour idle timeout. It reapplies the limit on the next load; elevation is requested once per server session. Press any key to stop the server and restore configured GPU power limits. Closing the window stops the server; the hidden elevated helper attempts power restoration after owner exit. Restoration requires the helper to remain alive. No power limit is applied without the selected profile's enabled, matching configuration.
 
 ## Optimize and sync
 
