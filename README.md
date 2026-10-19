@@ -12,7 +12,7 @@ Inspect hardware and workload before downloading. Research current primary model
 
 Download and verify only the selected artifacts; preserve original filenames and record model revisions/hashes in models/downloads.json and runtime versions/URLs/hashes in runtimes/downloads.json. Use resumable downloads. Keep existing verified weights until replacements pass verification. Model weights and runtime binaries live under the shared root models/ and runtimes/ folders, so multiple profiles can reuse identical artifacts. Keep different runtime versions in distinct directories. The shared launcher uses llama-swap v260 at `runtimes/llama-swap-260-windows-amd64/llama-swap.exe`; its path is defined directly in scripts/Start-Server.ps1.
 
-The tracked manifests in `models/downloads.json` and `runtimes/downloads.json` describe available artifacts, including llama-swap. Download only artifacts selected for this PC. Binary contents remain ignored by Git; manifests are shared so multiple profiles can reuse the same downloads.
+The tracked manifests in `models/downloads.json` and `runtimes/downloads.json` describe available artifacts, including llama-swap. Keep these JSON catalogs minimal: model source, revision, original filename, size and hash; runtime name/version, download URL, directory, executable and hash. Do not add selection status, preset lists, redundant local paths, tuning results or commentary. Presets belong in the profile YAML and findings in its documentation. Download only artifacts selected for this PC. Binary contents remain ignored by Git; manifests are shared so multiple profiles can reuse the same downloads.
 
 ## Files and profiles
 

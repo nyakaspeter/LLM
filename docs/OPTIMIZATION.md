@@ -8,6 +8,8 @@ Download only suitable candidates. Store model files directly in models/ without
 
 ## Establish a baseline that fits
 
+Keep download catalogs limited to artifact identification, retrieval and verification fields, as specified in README.md. Store profile selection and settings in YAML, and explanations and benchmark results in profile documentation; do not duplicate them in the JSON catalogs.
+
 Save the active YAML, shared launcher, manifests and hardware inventory under profiles/<pc-or-hardware>/logs/<dated-run>/. Preserve existing verified artifacts until a replacement passes verification. Inspect local runtime help and backend compatibility. Distinguish unsupported kernels, occupied ports, timeouts, host RAM failures and GPU out-of-memory. Start one model at a time; retain logs and clean up exact test processes in finally blocks. Do not close unrelated applications.
 
 Keep required features enabled during fit testing. Establish basic compatibility with a small context, then test the intended context with output space. Choose context/KV precision for the workload and hardware; explain quality/capability tradeoffs. Auto KV capacity and CPU offload semantics vary by backend and do not extend native context. Record actual allocations and memory headroom under normal use, not just startup success. Do not assume the 5090 profile's settings fit another GPU.

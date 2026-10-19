@@ -15,18 +15,18 @@
       "bytes": 22783241220
     },
     {
-      "repository": "neroued/Qwen3.8-27B-NInfer",
-      "revision": "1cbd84e7221e51186bd7f093a149912d2489625b",
+      "repository": "WarlaxZ/Qwen3.8-27B-NInfer-3090",
+      "revision": "d47f2732d369acaec76dc44228f67c72b081df2f",
       "file": "qwen3_8_27b.ninfer",
-      "bytes": 20437521664,
-      "sha256": "81f924d440c27261d820c19a9f8d45794c5aee410f8a68bd358133fa8c0375da"
+      "bytes": 18982458624,
+      "sha256": "7f2a0086a071ee932c66106e1552d118a85cfec8ddef13c67a54cd64abb39706"
     },
     {
       "repository": "hamixdd/Swift-1.5-Qwen3.8-27B-W4A16-RTX3090-NInfer-v3",
       "revision": "67a485e4afc1b83471bceba14637766b117a652e",
       "file": "Swift-1.5-Qwen3.8-27b.ninfer",
-      "sha256": "7a8d0c2f73126e12cadf27dc79bbd6da7f72a0130f4346e1cfec7328cc9783d2",
-      "bytes": 20437521664
+      "bytes": 20437521664,
+      "sha256": "7a8d0c2f73126e12cadf27dc79bbd6da7f72a0130f4346e1cfec7328cc9783d2"
     }
   ]
 }

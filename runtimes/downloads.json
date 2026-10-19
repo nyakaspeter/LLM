@@ -17,11 +17,11 @@
     },
     {
       "name": "ninfer-3090-ashalliants",
-      "version": "0.12.0-rtx3090",
-      "directory": "ninfer-rtx3090-windows-0.12.0/ninfer-rtx3090-windows-x64-0.12.0-rtx3090",
+      "version": "0.16.0-rtx3090",
+      "directory": "ninfer-rtx3090-windows-0.16.0/ninfer-rtx3090-windows-x64-0.16.0-rtx3090",
       "executable": "ninfer-serve.exe",
-      "url": "https://github.com/ashalliants/ninfer-3090/releases/download/v0.12.0-rtx3090/ninfer-rtx3090-windows-x64-0.12.0-rtx3090.zip",
-      "sha256": "f0e98796561633609087141587905450c0704885904c4d8b89e94725d857b42d"
+      "url": "https://github.com/ashalliants/ninfer-3090/releases/download/v0.16.0-rtx3090/ninfer-rtx3090-windows-x64-0.16.0-rtx3090.zip",
+      "sha256": "af2bff118dbf1193a8c6bc581223aad1fb783c7a3cfc49a57837a41435dc6160"
     }
   ]
 }
