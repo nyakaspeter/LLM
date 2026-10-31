@@ -1,6 +1,6 @@
 # RTX 3090 24 GB: Qwen3.8 27B and Swift 1.5 on Windows
 
-Current selection (2026-10-19): Qwen3.8 27B at 168K/DFlash2 and 256K/MTP, regular Swift 1.5 at 256K/MTP, plus uncensored Swift 1.5 at 168K/DFlash2 and 256K/MTP. Earlier selections below are historical; see the latest addition section.
+Current selection (2026-10-31; NInfer 0.17.0): Qwen3.8 27B, regular Swift 1.5, uncensored Swift 1.5 and Huihui abliterated Qwen3.8 27B, each at 168K/DFlash2 and 256K/MTP (eight presets). Earlier selections below are historical; see the latest addition section.
 
 Model files now live directly in `models/` under their original filenames. Swift's supporting files use the `Swift-1.5-Qwen3.8-27b.ninfer.` prefix. Revisions and hashes remain in `models/downloads.json`. This profile's 315 W `power-limit.json` is tracked in Git and still applies only to its matching GPU UUID. Historical log/backup paths retain their original layout; update model paths before restoring an older YAML backup.
 
@@ -626,3 +626,230 @@ Models now live in models/<owner>/<repository>/ (the catalog source) under their
 Problem: OpenAI-style clients (for example the DeepSeek harness) failed on both uncensored presets with `invalid_prompt ... Unexpected message role`. The uncensored artifact embeds the stock upstream Qwen3.8/Swift template (8952 bytes, identical to d0xin, ukisai and Qwen chat_template.jinja on Hugging Face). That template rejects the `developer` role and any system message after the first ("System message must be at the beginning"). The WarlaxZ Qwen and hamixdd Swift artifacts embed a NInfer-patched variant of the same template that maps `developer` to system, allows later system/developer messages, and handles continue_final_message and tool-only histories.
 
 Fix: both uncensored presets pass `--chat-template ./profiles/rtx3090-24gb/chat-templates/qwen3.8-27b-ninfer.jinja`, the patched template extracted verbatim from the WarlaxZ artifact (identical to hamixdd's apart from line endings). The base Qwen3.8 template is shared by all three models, so prompt formatting is unchanged for system/user/assistant/tool conversations (offline renders identical). Verified live: built-in template reproduced the client error for developer-first, mid-conversation system and developer+tools requests; with the override all three returned correct answers, including a valid tool call. Evidence: logs/2026-10-19/template-fix/; harness testing/template-oct19/. Rollback: remove the --chat-template argument from the two uncensored presets.
+
+
+## NInfer 0.17.0 upgrade (2026-10-30; current)
+
+All six existing Qwen3.8/Swift 1.5 presets now use native Windows ashalliants/ninfer-3090 v0.17.0-rtx3090, replacing 0.16.0. Model artifacts, context sizes, sampling, KV precision, speculation, launcher, router and power settings are unchanged. The user requested removing the old installation after the new build passed; automatic approval review blocked recursive deletion (the tool returned only "blocked by policy"). The old 0.16.0 directory remains on disk, unused by the active profile or catalog, pending manual removal. Shared catalog retains the upstream URL for the installed new runtime. Historical measurements above still describe their original versions.
+
+Source: https://github.com/ashalliants/ninfer-3090/releases/tag/v0.17.0-rtx3090. Archive SHA256: 0c230c7a9770aa2c16d7c469abb323202bc9d481ce2df61bfd2c289a858b3154. Archive and all 21 inner manifest files verified. Packaged --version reports `ninfer-serve 0.17.0-rtx3090+80328a085`. This Windows archive had only been built/dependency-checked upstream; it was run and tested locally here.
+
+Matched same-session comparison at the observed unchanged 350 W limit: existing production arguments, 20,182 fresh input tokens, 512 output tokens, thinking off, seed 42, no cache hits, one discarded warmup plus three measured prompts. Model/prompt seeds matched. Order: 0.16 Swift168, 0.16 Qwen256, 0.17 Swift168, 0.17 Qwen256. It was not a fully alternated thermal experiment. All eight generated benchmark responses (including warmups) match exactly between builds.
+
+| Preset | Runtime | Prefill tok/s median | Decode tok/s median | Total seconds median (range) |
+|---|---|---:|---:|---|
+| swift-1.5-168k | 0.16.0 | 2076 | 147.9 | 13.218 (13.032-13.375) |
+| swift-1.5-168k | 0.17.0 | 2049 | 146.6 | 13.359 (13.172-13.500) |
+| qwen3.8-27b-256k | 0.16.0 | 2668 | 122.6 | 11.750 (11.485-11.875) |
+| qwen3.8-27b-256k | 0.17.0 | 2649 | 121.5 | 11.844 (11.578-11.969) |
+
+The approximately 0.7-1.3 percent prefill/decode differences and 0.8-1.1 percent total-time differences do not establish a material performance change. This is a compatibility/fixes upgrade, not a measured single-user speed improvement. No new lossy-prefill, scheduler, model suspend, native router or persistent-store options were enabled.
+
+Direct checks passed on regular Swift168/DFlash2 and Qwen256/MTP: arithmetic, streamed reasoning and tools, exact read_file arguments, 20K tool-result prefix reuse, both visual fixtures (800x420 and 1920x1080 code screenshot), developer-first and mid-conversation system messages, constrained JSON field values, and generated merge_intervals code against independent edge-case assertions. The uncensored artifact additionally passed role/JSON/coding checks through the router with its existing chat-template override.
+
+Near-limit tests on regular Swift (the tightest artifact):
+
+- swift-1.5-168k: 168,226 fresh input + 2,048 output; prefill 137.71 s, decode 91.8 tok/s; minimum sampled free VRAM 1376 MiB. Three depth markers, sustained generation and cached follow-up passed.
+- swift-1.5-256k: 258,326 fresh input + 2,048 output; prefill 240.65 s, decode 71.7 tok/s; minimum sampled free VRAM 585 MiB. Three depth markers, sustained generation and cached follow-up passed.
+
+All six presets passed actual llama-swap routing, streaming reasoning/tool reconstruction, 20K cached tool-result follow-ups and both vision fixtures. Exactly one backend remained after each switch; unload and Qwen168 reload passed. Candidate YAML validated before testing; the activated profile validated after promotion. Temporary test router/engines were stopped. Power configuration was not changed.
+
+These are bounded regression probes, not broad coding benchmarks. The near-limit tests use 2,048 output tokens, not the full 32K output budget. Concurrency, video, combined near-limit text+images, and the new opt-in features were not tested. One initial long-test harness request used a stale model ID and got 404; correcting the harness to use the actual preset ID resolved it before the successful runs.
+
+Evidence: `logs/2026-10-30/ninfer017/` (before/candidate YAML, catalog backup, archive verification, arguments, raw requests/responses, GPU samples, summary.json, production-pass.txt and switch/reload evidence). Harnesses: `testing/ninfer017/`. The former 0.16 catalog record and configuration are preserved as text in the ignored run evidence. No commit or push.
+
+
+## Huihui abliterated Qwen3.8 27B (2026-10-31; current)
+
+Added `qwen3.8-27b-uncensored-168k` (Qwen3.8 27B Uncensored 168K) and `qwen3.8-27b-uncensored-256k` (Qwen3.8 27B Uncensored 256K), bringing this profile to eight presets. Both join the same exclusive single-GPU swap group, use the existing NInfer 0.17.0 runtime and preserve the one-hour idle unload policy. Existing six presets, model files, runtime, launcher, router, power settings and the other hardware profile were preserved. No commit or push.
+
+Artifact: [WaveCut/Huihui-Qwen3.8-27B-abliterated-NInfer-v3](https://huggingface.co/WaveCut/Huihui-Qwen3.8-27B-abliterated-NInfer-v3), pinned revision `493a6485c71ad294fca25c3ac9e2c6f9fd696b5a`. Original file `Huihui-Qwen3.8-27B-abliterated-ninfer-v3.ninfer`, 20,437,521,664 bytes; verified SHA256 `8f6bb9af02642d9b18560b51569879a60d6a3568876e0f3f46e9076d3be5c48c`. Resumable download, original filenames and pinned README/SHA256SUMS/conversion report retained under `models/WaveCut/Huihui-Qwen3.8-27B-abliterated-NInfer-v3/`; conversion report hash also verified. The catalog records artifact identity only. The original groupwise Q4/Q5 recipe includes Q8 embedding/output head, Vision, native MTP, vanilla DFlash2 companion and proposal head. Uncensored behavior is inherited from Huihui's checkpoint; refusal rates were not benchmarked locally.
+
+Both presets keep native context (no YaRN), one lane, rk4v4 KV, FP16 recurrent state, overlay vision, cuBLAS prefill, CUDA graphs, original Q8 output head, preserved thinking, temperature 1.0/top-p .95/top-k 20/min-p 0/presence penalty 0, and default output cap 32,768. The 168K preset has 172,032 total tokens, DFlash2 K7, n-gram 15/min-match 12, chunk 1024 and load-time Q4 embedding override (same approach as regular Swift168); this changes embedding precision from the shipped artifact. The 256K preset has 262,144 total tokens, MTP K4, n-gram disabled, chunk 2048 and shipped Q8 embeddings. The full arguments are in the YAML and local argument snapshots.
+
+Context includes text, visual tokens, reasoning and answer. Reserving all 32K output leaves at most 139,264 input tokens at 168K or 229,376 at 256K, before template overhead. Near-limit validation below requests only 2,048 output tokens. These tests do not demonstrate a full 32K answer at near-limit input.
+
+Measured on RTX 3090/Windows WDDM, Ryzen 5950X, 32 GiB RAM, driver 617.14, unchanged observed 350 W limit. No power/clock tuning. Background desktop load varied. Direct tests do not invoke the launcher's 315 W helper, so their timings are not measurements at the production power cap.
+
+The first direct 256K launch failed while pinning its auto-sized 8,791 MiB Host cache, with 312 MiB of device memory free; weights had loaded successfully. The direct harness then mirrored the existing production wrapper fallback and loaded with an 8,192 MiB Host cache. This is a host-cache allocation issue, not an unsupported artifact or failed context reservation. The production command retains the existing Start-NInfer-3090.ps1 fallback wrapper; no hard-coded Host override or context reduction was added. Direct successful-start arguments and selected-host.json record the budget.
+
+Basic compatibility was first checked at 32K without embedding override. Arithmetic, streamed reasoning/tool reconstruction, exact read_file arguments, a 20K tool-result cached follow-up, both vision fixtures (number/color/shape and 1920x1080 code screenshot), developer-first and later system messages, constrained JSON values, and generated merge_intervals code against external assertions passed. The built-in patched template worked; no template override was needed.
+
+Production-sized speed samples: 20,182 fresh input tokens and 512 output, thinking off, seed 42, zero cache hits, one discarded warmup plus three measured prompt variants. Additional copy/reasoning/fresh-code fixtures each discard their own first trial and summarize three 512-token samples. Those output-limited fixtures measure throughput, not complete answers or code correctness. DFlash acceptance depends on content; this is not a universal coding-agent speed.
+
+| Preset | 20K prefill tok/s | 20K decode tok/s median (range) | Total seconds median | Copy / reasoning / fresh-code tok/s | Minimum sampled free MiB |
+|---|---:|---:|---:|---|---:|
+| 168K | 2037 | 148.5 (137.9-152.3) | 13.391 | 417.0 / 81.7 / 127.8 | 1219 |
+| 256K | 2492 | 121.2 (117.3-127.2) | 12.313 | 165.2 / 74.9 / 107.8 | 450 |
+
+Near-limit text checks:
+
+- 168K: 168,223 fresh input + 2,048 output, 139.40 s prefill, 117.7 tok/s sustained decode. Markers at 5/50/95 percent retrieved correctly. Follow-up retrieved all markers and reused 170,270 tokens.
+- 256K: 258,328 fresh input + 1,982 output, 242.16 s prefill, 65.5 tok/s sustained decode. Markers at 5/50/95 percent retrieved correctly. Follow-up retrieved all markers and reused 260,309 tokens.
+
+Small, independently checked coding comparison, thinking enabled, seed 42, up to 32K output, each completed naturally. Baseline uses the installed WarlaxZ vanilla Qwen256 artifact; Huihui uses its Q8 embedding/head 256K preset. The weight encoders differ too, so this does not isolate the effect of abliteration. Baseline overlapped the model download/hash check; do not use elapsed times as a controlled performance comparison. The exploratory baseline version-parsing request was deliberately interrupted while reasoning and excluded; subsequent comparison was limited to the two completed tasks.
+
+| Artifact | Task | External checks | Generated tokens | Elapsed seconds |
+|---|---|---|---:|---:|
+| baseline-qwen256 | toposort | pass | 11,580 | 127.88 |
+| baseline-qwen256 | mergepatch | pass | 17,456 | 199.72 |
+| huihui256 | toposort | pass | 2,648 | 30.01 |
+| huihui256 | mergepatch | pass | 21,530 | 260.47 |
+
+These probes do not establish superiority or general capability parity with vanilla Qwen, regular Swift or uncensored Swift. Broad agent/coding evaluations, refusal-rate tests, concurrency, video and combined near-limit images+text were not run.
+
+Actual llama-swap candidate YAML validated as eight presets. Switching vanilla Qwen168 -> Huihui168 -> Huihui256 -> existing uncensored Swift168 passed streamed reasoning/tools and 20K cached tool-result follow-ups; each switch left exactly one backend. Both new presets also passed vision, role handling, constrained JSON and executable coding checks through the router. Unload removed the backend and Huihui168 reloaded with correct arithmetic. The exact candidate was promoted and active YAML validated. Temporary engines/router were stopped. START.bat remains the launcher; select either new model ID in the client or router UI.
+
+Evidence and complete arguments: `logs/2026-10-31/huihui/`, including before/candidate YAML, original docs/catalog backups, source metadata and hashes, raw requests/responses, GPU samples, independent code tests/results, summary.json and production switching/reload checks. Harnesses: `testing/huihui-oct31/`. Rollback: remove only the two Huihui YAML blocks and their group memberships and the new model catalog record, preserving unrelated edits. The pre-addition configuration is saved as `before.yaml` in the run directory.
+
+
+Preset display names and IDs renamed on 2026-10-31 at the user's request: `qwen3.8-27b-uncensored-168k` and `qwen3.8-27b-uncensored-256k`. Arguments and weights are unchanged apart from the public model ID and request-log filename. Historical run files retain the former `huihui` IDs.
+
+
+## Uncensored Qwen Q4 embeddings and model-list order (2026-10-31; current)
+
+`qwen3.8-27b-uncensored-256k` now adds `--embedding-q4` and uses prefill chunk 4096 (was Q8 embedding/chunk 2048). Its main output head remains the artifact's native Q8; there is no head requantization. All other inference arguments are unchanged. `qwen3.8-27b-uncensored-168k` already used Q4 embeddings and remains at chunk 1024 with its Q8 output head. Original model bytes and catalog entries are unchanged: the embedding override is applied at load time.
+
+Both YAML model blocks and exclusive-group memberships now order the choices as normal Qwen 168K/256K, uncensored Qwen 168K/256K, regular Swift 168K/256K, uncensored Swift 168K/256K. Swift display names are now "Swift 1.5 27B Uncensored 168K" and "Swift 1.5 27B Uncensored 256K"; public IDs remain unchanged.
+
+Same-session trials on RTX 3090/Windows, unchanged observed 350 W limit, one lane, 256K pool and rk4v4 KV, MTP4, vision overlay and preserved thinking. Desktop GPU use at the start was about 1.4 GiB. The Q8/chunk2048 baseline failed runtime reservation (5,785,253,376 bytes required vs 5,512,458,240 available); it did not reach host-cache pinning. No matched Q8 speed comparison is claimed. Q4/chunk2048 and Q4/chunk4096 loaded, and the production router later loaded chunk4096 twice more, including after unload.
+
+20,182 fresh input tokens, 512 output tokens, thinking off, seed 42, one discarded warmup plus three measured variants, zero cache hits. Trial order was Q8/chunk2048 (failed), Q4/chunk2048, Q4/chunk4096; not a fully alternated experiment. Sampled outputs can change across chunk sizes.
+
+| Embeddings/chunk | Prefill tok/s median | Decode tok/s median | Total seconds median | Minimum sampled free MiB |
+|---|---:|---:|---:|---:|
+| q4-c2048 | 2570 | 116.5 | 12.282 | 893 |
+| q4-c4096 | 2734 | 121.1 | 11.625 | 449 |
+
+Minimum free-VRAM samples cover different scopes: chunk2048 was a short speed trial; chunk4096 also includes feature and near-limit tests. Desktop load and automatic Host-cache sizing can vary, so these are fit observations rather than an isolated measurement of chunk memory cost.
+
+Chunk4096 improved median prefill by 6.4% versus Q4/chunk2048 on this fixture. Decode differences do not establish a general speed change. Q4 embeddings change precision; these bounded checks do not establish quality equivalence with the original Q8 embeddings or a broad coding/agent benchmark result.
+
+At chunk4096, direct streaming reasoning/tools, a 20K tool-result cached follow-up, both vision fixtures, developer/system roles, exact constrained JSON values, and independently checked merge_intervals code passed. Near-limit run: 258,329 fresh input + 2,048 output; prefill 235.59 s, sustained decode 70.5 tok/s. Three markers at 5/50/95 percent were retrieved, and the follow-up retrieved all three while reusing 260,376 tokens. This uses a 2,048-token output budget, not a full 32K answer; combined near-limit images/text, video and concurrency were not tested.
+
+Actual eight-model YAML validation, switching from normal Qwen168 to the changed uncensored Qwen256, streamed reasoning/tools, cached follow-ups, vision and unload/reload passed. The public model inventory is saved in production-models.json. Temporary router and engines were stopped. Runtime, power settings, other models' inference arguments and the other hardware profile were preserved. No commit or push.
+
+Evidence, original config/docs, complete trial arguments, raw requests/responses, GPU samples and summary: `logs/2026-10-31/uncensored-embedding/`. Harnesses: `testing/uncensored-embedding-oct31/`. Rollback for inference settings: remove only `--embedding-q4` from uncensored Qwen256 and restore its prefill chunk to 2048; the original Q8 setup may fail under higher desktop VRAM load. Requested display names/order can be retained independently.
+
+
+## Regular Swift 1.5 256K Q4 embeddings / chunk4096 (2026-10-31; current)
+
+`swift-1.5-256k` now uses load-time `--embedding-q4` and prefill chunk 4096, replacing Q8 embeddings/chunk2048. The output head remains the artifact's native Q8; no output-head override is enabled. Native 262,144 context, rk4v4 KV, MTP K4, all other inference flags, model ID/display name, model ordering and other presets are unchanged. The model file and artifact catalog are unchanged.
+
+Measured on the same RTX 3090/Windows machine with the actual unchanged 350 W limit and ordinary desktop use (~1.4 GiB GPU use before loading). The Q8/chunk2048 trial failed runtime reservation: 5,785,253,376 bytes required vs 5,583,958,016 available, before Host pinning. No fresh matched Q8 speed comparison is claimed. Both Q4 chunk sizes loaded; the final chunk4096 preset also loaded through the router and again after unload. The direct chunk4096 trial initially failed to pin the auto-sized 8,791 MiB Host cache, then loaded at 8,192 MiB using the same fallback as the existing production wrapper. No hard-coded Host budget was added to the YAML.
+
+20,182 fresh input tokens and 512 output, thinking off, seed 42, zero cache hits, one discarded warmup plus three measured prompt variants. Sequential trial order: Q8/chunk2048 (failed), Q4/chunk2048, Q4/chunk4096; not fully alternated. Sampled outputs can vary across chunk sizes.
+
+| Embeddings/chunk | Prefill tok/s median | Decode tok/s median | Total seconds median | Minimum sampled free MiB |
+|---|---:|---:|---:|---:|
+| swift-q4-c2048 | 2495 | 122.1 | 12.266 | 515 |
+| swift-q4-c4096 | 2664 | 121.0 | 11.844 | 534 |
+
+Chunk4096 improved median prefill by 6.8% against Q4/chunk2048 on this fixture. Decode spread does not establish a general speed change. Free-VRAM minima cover different scopes (chunk2048 speed-only vs chunk4096 speed, feature and near-limit checks), with variable desktop load/automatic Host cache, so they do not isolate chunk workspace cost. Q4 embeddings change precision; these bounded checks do not establish quality equivalence with Q8 or broad agent/coding quality.
+
+At chunk4096, arithmetic, streamed reasoning and tools, exact read_file arguments, a cached 20K tool-result follow-up, number/color/shape vision and a 1920x1080 code screenshot, developer/system roles, constrained JSON values, and externally checked merge_intervals code passed. Near-limit: 258,329 fresh input + 1,992 output; 235.02 s prefill, 67.1 tok/s sustained decode. All three markers at 5/50/95 percent were retrieved. Follow-up retrieved all markers and reused 260,320 tokens. This uses a 2,048-token output budget, not a full 32K answer. Video, concurrency and combined near-limit images/text were not tested.
+
+Actual eight-model YAML validation, normal-Qwen168 -> Swift256 switching, streamed tools/reasoning, cached follow-ups, vision and Swift256 unload/reload passed. Temporary engines/router were stopped. Runtime, power configuration and the other hardware profile were preserved. No commit or push.
+
+Evidence, before/candidate YAML, original docs, full arguments, GPU samples, requests/responses, external code checks and summary: `logs/2026-10-31/swift256-embedding/`. Harnesses: `testing/swift256-embedding-oct31/`. Rollback only this preset by removing `--embedding-q4` and restoring `--prefill-chunk 2048`, preserving unrelated edits; the original setup can fail under higher desktop VRAM load.
+
+
+## Remaining 168K current-weight chunk tests (2026-10-31)
+
+Tested the current `qwen3.8-27b-uncensored-168k` and `swift-1.5-168k` artifacts on NInfer 0.17.0 with their existing Q4 embedding override and native Q8 output heads. Only the prefill chunk was changed for trials; native 172,032 context, rk4v4 KV, DFlash2 K7, n-gram 15/min-match 12, vision overlay, CUDA graphs and other production flags were preserved. No weight conversion or head override was performed. Observed idle desktop GPU use was about 982 MiB at the start, actual power limit unchanged at 350 W. One model was tested at a time.
+
+| Model | Chunk | Attempt | Startup | Detail |
+|---|---:|---|---|---|
+| qwen3.8-27b-uncensored-168k | 2048 | first | failed | reservation short by 14.7 MiB |
+| qwen3.8-27b-uncensored-168k | 3072 | first | failed | reservation short by 144.8 MiB |
+| qwen3.8-27b-uncensored-168k | 4096 | first | failed | reservation short by 245.0 MiB |
+| swift-1.5-168k | 2048 | first | loaded | arithmetic passed; startup free 904.1 MiB |
+| swift-1.5-168k | 3072 | first | failed | reservation short by 72.8 MiB |
+| swift-1.5-168k | 4096 | first | failed | reservation short by 203.4 MiB |
+| qwen3.8-27b-uncensored-168k | 2048 | repeat | loaded | arithmetic passed; startup free 876.3 MiB |
+| qwen3.8-27b-uncensored-168k | 1024 | repeat | loaded | arithmetic passed |
+| swift-1.5-168k | 2048 | repeat | loaded | arithmetic passed; startup free 895.1 MiB |
+| swift-1.5-168k | 1024 | repeat | loaded | arithmetic passed |
+
+Both models failed the runtime reservation at chunks 3072 and 4096; these failures occurred before Host-cache pinning, so lowering the Host cache is not the existing fallback for this failure. At 4096, the planner needed 5,202,885,376 bytes and was short by approximately 245 MiB for uncensored Qwen and 203 MiB for Swift in these attempts. This does not prove a particular amount of physical VRAM must be saved under every workload: available capacity varies with desktop GPU use and runtime planning.
+
+At 2048, uncensored Qwen loaded only 1/2 times; Swift loaded 2/2 times. Successful launches passed arithmetic only. They were not promoted: 4096 was the intended target, Qwen2048 was demonstrably unreliable, and Swift2048 has not had full feature/near-limit validation in this new trial. Previous Swift2048 testing on 0.16 also showed desktop-load sensitivity. Both existing 1024 presets were reloaded successfully afterward. These negative fit tests do not justify a code-quality or throughput conclusion.
+
+The active YAML was verified byte-for-byte unchanged from the saved before.yaml. Both presets remain at chunk 1024; no other configuration, model, runtime, power setting or hardware profile was changed. Temporary engines were stopped. No commit or push.
+
+Next options remain a separately converted native Q6 output head from the same checkpoint, lower context, or other explicit memory-saving changes. A Q6 head could cover much of the observed 4096 reservation deficit but still needs adequate margin and full validation; it is not a guarantee. NInfer's load-time Q6-head override remains incompatible with DFlash2, whereas native Q6-head artifacts already run in the other presets.
+
+Evidence, before YAML/docs, complete arguments, startup logs, successful arithmetic responses, GPU samples, fit-results.json, repeat-results.json and summary.json: `logs/2026-10-31/chunk168-current/`. Harnesses: `testing/chunk168-current-oct31/`.
+
+
+## Stored Q8 embeddings / chunk1024 test (2026-10-31; current)
+
+Tested removing `--embedding-q4` from the four affected uncensored-Qwen/regular-Swift presets, setting their prefill chunks to 1024 and preserving context, Q8 output heads, speculation and all other flags. Original artifact bytes remain unchanged. The all-four hypothetical configuration is saved as tested-all-four.yaml; it was not published because both 168K candidates failed.
+
+At the observed initial desktop GPU use of about 1,015 MiB, RTX 3090/Windows, NInfer 0.17.0, actual unchanged 350 W limit, each candidate was loaded in two rounds, one model at a time. Successful startups answered 19*23 correctly. Failures occurred during runtime reservation before Host pinning.
+
+| Candidate (Q8 embeddings, chunk1024) | Attempt | Startup | Detail |
+|---|---:|---|---|
+| qwen3.8-27b-uncensored-168k | 1 | failed | reservation short 406.6 MiB |
+| qwen3.8-27b-uncensored-256k | 1 | loaded | startup/arithmetic passed |
+| swift-1.5-168k | 1 | failed | reservation short 405.1 MiB |
+| swift-1.5-256k | 1 | loaded | startup/arithmetic passed |
+| qwen3.8-27b-uncensored-168k | 2 | failed | reservation short 331.9 MiB |
+| qwen3.8-27b-uncensored-256k | 2 | loaded | startup/arithmetic passed |
+| swift-1.5-168k | 2 | failed | reservation short 390.9 MiB |
+| swift-1.5-256k | 2 | loaded | startup/arithmetic passed |
+
+Only the two passing 256K/MTP candidates were promoted after full validation: `qwen3.8-27b-uncensored-256k` and `swift-1.5-256k` now use their stored Q8 embeddings with chunk1024, removing their load-time Q4 override and replacing chunk4096. Their native Q8 output heads and all other flags are unchanged. The two 168K/DFlash2 presets retain the previous working Q4 embedding overrides and chunk1024: removing those overrides failed twice for each model at their existing 172,032-token context. DFlash2's draft residency costs more memory than MTP, so the smaller context alone does not imply easier fit.
+
+Direct 256K validation passed streamed reasoning/tools, exact read_file calls, cached 20K tool-result follow-ups, both vision fixtures, developer/system roles, exact constrained JSON values and externally checked merge_intervals code. Near-limit retrieval at 5/50/95 percent, sustained output and cached follow-up all passed:
+
+| Preset | Fresh input tokens | Output tokens | Prefill seconds | Decode tok/s | Cached follow-up tokens | Minimum sampled free MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| qwen3.8-27b-uncensored-256k | 258,331 | 2,048 | 255.44 | 73.6 | 260,378 | 617 |
+| swift-1.5-256k | 258,325 | 1,776 | 256.12 | 70.0 | 260,100 | 652 |
+
+Both near-limit runs requested at most 2,048 output tokens, not a full 32K answer. These are bounded compatibility/retrieval checks, not proof of arbitrary long-context coding quality. Broad quality/perplexity, concurrency, video and combined near-limit text+images were not tested. No same-session prefill speed comparison with the former Q4/chunk4096 settings is claimed. Startup fit remains sensitive to desktop GPU load; these passes apply to the observed conditions.
+
+Actual eight-model router YAML validation, switching between the two changed presets, streaming reasoning/tools, cached follow-ups, vision and an unload/reload cycle for each passed. Candidate.yaml contains only the two validated changes; the other six preset blocks, names/order, output heads, runtime, model catalog, power configuration and other hardware profile were preserved. Temporary router and engines were stopped. No commit or push.
+
+Current embeddings: normal Qwen and uncensored Swift are native Q4; uncensored Qwen168 and regular Swift168 use Q8-to-Q4 overrides; uncensored Qwen256 and regular Swift256 now run native Q8 without embedding overrides. All output heads remain native (normal Qwen/uncensored Swift Q6; uncensored Qwen/regular Swift Q8).
+
+Evidence, before YAML/docs, tested-all-four.yaml, passing candidate.yaml, full arguments, repeated fit results, raw requests/responses, GPU samples, code assertions and summary.json: `logs/2026-10-31/q8-no-overrides/`. Harnesses: `testing/q8-no-overrides-oct31/`. To restore the former two 256K presets only, add `--embedding-q4` and restore chunk4096, preserving unrelated edits. The full pre-test config is before.yaml in the run directory.
+
+
+## Native-Q8 DFlash2 at 144K/chunk1024 (2026-10-31; current)
+
+Final user instruction: retain the two light DFlash2 presets at168K/chunk4096, use chunk1024 without embedding/output-head overrides for the two heavy presets and maximize context. Only uncensored Qwen and regular Swift now use147,456 total tokens (144K), native Q8 embeddings and native Q8 output heads. Their public IDs/display names/request-log paths change from168k/168K to144k/144K. Normal Qwen and uncensored Swift remain168K/chunk4096 with nativeQ4 embeddings/Q6 heads. All four MTP256K blocks, model bytes, runtime, rk4v4 KV, FP16 GDN, DFlash2K7, n-gram15/min-match12, sampling/output budget and power configuration are unchanged. No embedding or main output-head overrides remain in any3090 preset.
+
+Fit findings, unchanged350W limit and ordinary Windows desktop GPU use: with nativeQ8 endpoints, both128K/chunk4096 and3072 failed runtime reservation; chunk2048 also failed by about23MiB in that sweep. Qwen128K/chunk1536 loaded, but this trial was superseded and interrupted after the user chose chunk1024 and larger context. The earlier normalQwen128K trial was also interrupted after the user clarified keeping its existing168K preset. Neither interrupted configuration was published.
+
+At chunk1024, earlier160K/152K failed for both. In the finer sweep, Qwen loaded at148K and146K but failed at145K as available desktop VRAM changed; Swift failed148K,146K and145K. Both loaded at144K, matching an earlier successful144K check. Thus144K is a repeatedly passing shared tested size, not a mathematically exact maximum or a guarantee under heavier GPU use. The inconsistent edge results argue against choosing a one-off higher Qwen startup. No deliberate extra context reduction below144K was imposed.
+
+Both final144K configurations passed warmup plus3 measured20K speed requests, streamed reasoning/tools, exact tool calls, cached20K tool-result follow-ups, number/shapes and1080p code-image checks, developer/system roles, exact constrainedJSON values and independently checked merge_intervals code. Near-limit retrieval at5/50/95percent, sustained generation and cached follow-up passed. The direct engine IDs still said128k during those tests, but captured arguments prove147,456 capacity/chunk1024/native endpoints; the final actual router was tested with the correct144k IDs, including tools/streaming/cache/vision, exclusive switching and unload/reload for each.
+
+| Preset | 20K prefill tok/s | 20K decode tok/s | Long input | Long output | Long decode tok/s |
+|---|---:|---:|---:|---:|---:|
+| qwen3.8-27b-uncensored-144k | 2063 | 150.4 | 143,636 | 1,962 | 95.7 |
+| swift-1.5-144k | 2046 | 154.3 | 143,634 | 2,048 | 112.8 |
+
+Short speed fixture:20,182 fresh input/512 output, thinking off, seed42, median of3 after discarded warmup. Actual test power350W; normal launcher315W remains unchanged. Long tests reserve2,048 output, not full32K; no broad intelligence parity, video, concurrency or combined near-limit images/text claim. With the default32K output reserve,144K leaves112K input before template overhead. Active YAML validated, temporary engines/router stopped; no commit/push.
+
+Evidence and backups: logs/2026-10-31/dflash128/. Harnesses: testing/dflash128-oct31/. Directory name describes the initial128K experiment, not final context. Full pre-test YAML/docs are preserved as before.yaml/before-OPTIMIZATION.md; rollback only the two changed blocks and their routing members to preserve unrelated edits.
+
+
+## Experimental168K/chunk128 prefill (2026-10-31; no preset changes)
+
+Tested both heavy artifacts at172,032 total context, nativeQ8 embeddings/head, DFlash2K7, rk4v4, FP16GDN. CuBLAS chunk128 failed initial runtime reservation by3.1MiB(Qwen)/15.1MiB(Swift);64/32 are invalid CLI chunks (must be positive multiples of128). Earlier larger cuBLAS chunks failed. RemovingcuBLAS:1024/512/256 failed;128 loaded both. Swift then failed a startup by1.4MiB and loaded on retry, establishing a desktop-sensitive borderline fit. FailedcuBLAS128 and no-cuBLAS128 required the same4,244,252,672-byte reservation, so successful startup cannot be attributed solely to disablingcuBLAS.
+
+WithoutcuBLAS, at chunk128,20,182 fresh input tokens/512output, one discardedwarmup plus3 measured runs, thinkingoff/seed42, observed350W:
+
+| Model | Median prefill tok/s | Median prefill seconds |
+|---|---:|---:|
+| qwen3.8-27b-uncensored | 972 | 20.77 |
+| swift-1.5 | 966 | 20.89 |
+
+Saved144K/chunk1024/cuBLAS presets previously measured2063/2046tok/s and9.79/9.86s on the same20K fixture. This comparison changes context capacity, chunk and cuBLAS together and is not an isolated chunk benchmark or alternated matched experiment.
+
+Qwen additionally passed168,220-input near-limit retrieval and2048output generation:232.29s prefill/724.2tok/s and115.6tok/s decode; cached follow-up/retrieval passed. Swift's long stress request was interrupted after the user clarified keeping these as experiments; its repeated20K measurements completed, but no completed Swift near-limit result is claimed. No full32Koutput, router/features or broadqualityvalidation for these experimental settings.
+
+User explicitly requested no profile updates. Active YAML is byte-identical to the prior published144K candidate; no model/runtime/power settings changed. Temporary engine stopped. Results/harnesses retained in logs/2026-10-31/dflash128/ and testing/dflash128-oct31/. No commit/push.

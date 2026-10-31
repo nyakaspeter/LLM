@@ -34,6 +34,13 @@
       "file": "swift_1_5_qwen3_8_27b.ninfer",
       "bytes": 18982457856,
       "sha256": "4748870ccf2190ee769db4d44e734daa861961d7dfe0d24b6bee14f021baa8a6"
+    },
+    {
+      "repository": "WaveCut/Huihui-Qwen3.8-27B-abliterated-NInfer-v3",
+      "revision": "493a6485c71ad294fca25c3ac9e2c6f9fd696b5a",
+      "file": "Huihui-Qwen3.8-27B-abliterated-ninfer-v3.ninfer",
+      "bytes": 20437521664,
+      "sha256": "8f6bb9af02642d9b18560b51569879a60d6a3568876e0f3f46e9076d3be5c48c"
     }
   ]
 }
