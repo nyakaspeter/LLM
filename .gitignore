@@ -7,3 +7,6 @@
 /profiles/*/logs/
 /profiles/*/testing/
 *.tmp
+/app/build/
+/app/toolchain/*
+!/app/toolchain/downloads.json
