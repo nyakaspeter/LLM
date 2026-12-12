@@ -1,6 +1,84 @@
-# RTX 3090 24 GB: Qwen3.8 27B and Swift 1.5 on Windows
+# RTX 3090 24 GB: Qwen4 35B-A3B, Qwen3.8 27B and Swift 1.5 on Windows
 
-Current selection (2026-10-31; NInfer 0.17.0): Qwen3.8 27B, regular Swift 1.5, uncensored Swift 1.5 and Huihui abliterated Qwen3.8 27B, each at 168K/DFlash2 and 256K/MTP (eight presets). Earlier selections below are historical; see the latest addition section.
+Current selection (2026-12-12): Qwen4 35B-A3B (`qwen4-35b-a3b`) and its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`) on seppia, one preset per model (see "Qwen4 35B-A3B on seppia" below). From now on each model gets exactly one preset.
+
+On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
+
+## Qwen4 35B-A3B on seppia (2026-12-12)
+
+**Why.** Qwen4-35B-A3B (Qwen, 2026-12-03, Apache 2.0) is a 35B/3B-active MoE with a native 1M context, vision and a separate 20B-parameter n-gram ("engram"/PLE) table. Qwen's chart reports large agentic/coding gains over Qwen3.8-27B (for example DeepSWE 61.8 vs 42.2, Terminal Bench 4.1 21.2 vs 5.6; GPQA is the only loss). Those are vendor numbers.
+
+**Runtime survey (Windows, 3090, 32 GB RAM, vision required).**
+- ashalliants/ninfer-3090 v0.25.0: its 3090 Qwen4 builds are text only, `run.bat` refuses Qwen4 on Windows, and a Windows 3090/32 GB report (issue #764) fails to pin memory with vision. Rejected.
+- iamwavecut/ninfer-all: same-day release broke Qwen4 on 24 GB (issue #761), no Windows test host. Rejected.
+- spk-c/ninfer-all-rtx4090: SM89 target. Strata: Windows prompt cache never hits (#9499). llamAmpere/llama.cpp: viable fallback, slower (llama.cpp ~110-158 tok/s on a 3090).
+- **seppia (sfumato-ai/seppia), selected.** Reads the stock unsloth GGUF shards plus `mmproj`, serves OpenAI/Anthropic APIs, DFlash2/MTP drafters, sm86 kernels. License BUSL-1.1 (free for personal use and under $1M revenue).
+- The v0.6.4 release fails on this machine (`tier::HostRam: failed to allocate ... within RAM budget`). Main has the Windows pin-budget fixes (#148/#150/#151) and the tool-call boolean fix (#124). Built from `main` at `481aaae` with `cmake --preset sm86`, CUDA Toolkit 13.5 (installed via winget) and VS Build Tools 2026 (MSVC 14.52). The source checkout was deleted after the build; the commit is pinned in `runtimes/downloads.json`. `cublasLt64_13.dll` and `cudart64_13.dll` are copied next to the executable. The version string still says v0.6.4.
+
+**Weights.**
+- Stock: `unsloth/Qwen4-35B-A3B-GGUF` UD-IQ4_XS (shard 1 20.5 GB, shard 2 n-gram table IQ4_NL 11.5 GB) plus `mmproj-BF16.gguf`. Unsloth reports mean KLD 0.053, RULER 1.0 to 128K, and recommends it for 24 GB. All experts stay on the GPU. The 2026-12-07 MTP update is in the file.
+- Uncensored: `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF` UD-IQ4_XS. Heretic edits only attention/linear-attention outputs (layers 18-39) and shared-expert down projections (27-39); routed experts, MTP and n-gram table are untouched. Author reports 2/208 refusals and first-token KL ~0.05. Its shard 2 and mmproj are byte-identical to unsloth's and are NTFS hard links to them (no extra disk).
+- Drafter: `RadixArk/Qwen4-35B-A3B-Dflash2` (790 MB), used by both presets.
+- Considered: unsloth UD-Q4_K_XL (better KLD but does not fit), ISTA GSQ-RCO IQ3 (more headroom, worse independent KLD), SC117 abliterated (more refusals), Swift Qwen4 (UkisAI finetune, claims about half the thinking tokens and +7 pp Terminal-Bench/LCB; uncensored Swift Heretic published 2026-12-12). Swift is the next thing to A/B test.
+
+**Settings (both presets, revised the same day; see "KV format, context and drafter tuning" below).** `--quant kv=seal4 --ctx 524288 --drafter dflash2 --embed-host --vision <mmproj>`. The first version used `kv=int8 --ctx 262144`; the table below was measured with it. seppia reads the GGUF's sampling defaults (temperature 1.0, top-p 0.95, top-k 20). At load the n-gram table is pinned in RAM (10.73 GiB, 0 VRAM) and automatic host KV parking shrinks itself to 3.4 GiB because Windows pins less than half the RAM; this is expected. The startup banner reports `dense=int8 ... kv fp8`. The profile's 315 W power limit applies as before (the tray detects `seppia.exe` from the YAML).
+
+**Measured (2026-12-12, 315 W not applied in the direct tests; desktop holding ~1 GiB):**
+
+| Check | Stock | Heretic v3 |
+|---|---|---|
+| Smoke suite (reasoning, tool call, typed boolean/integer args, tool round trip, streamed tool call, 800x420 image, 1080p code screenshot) | 8/8 | 8/8 |
+| Load to ready | ~16-19 s | ~16 s |
+| Greedy code, thinking off, 1200 tokens | 605-665 tok/s | ~647-660 tok/s |
+| Sampled, thinking on (default high), 6000 tokens | 256-281 tok/s | not run |
+| 242,697-token cold prefill | 37.5 s (6,546 tok/s) | 37.8 s (6,484 tok/s) |
+| Retrieval of 3 markers at 5/50/95% depth | pass | pass |
+| 3,000-token decode after 242.7K prompt | 336 tok/s | 347 tok/s |
+| Mild over-refusal screen (8 prompts x thinking off/high) | 2/16 refused | 0/16 |
+
+VRAM: 21.2 GiB after load, 23.5 GiB after a 243K request (KV grows on demand), leaving about 1 GiB with the desktop's normal load. If a foreground app holds more VRAM, lower `--ctx`. The previous NInfer Qwen3.8 setup took 314 s for a similar 250K prefill and decoded at about 110-125 tok/s.
+
+**Notes.** Prefix reuse works across turns (tool round trip reused its earlier prompt), but a new question appended inside the same long user message re-prefilled (cache_n 0), so agent clients that append messages benefit while one-message rewrites do not. Default thinking at `reasoning_effort` high can run long; clients should set `max_tokens` generously or pass `reasoning_effort: low/off`. Router verification on a separate llama-swap instance (port 8180, this YAML): both presets 8/8, swap between them ~28 s including load, unload returned VRAM to 969 MiB with no seppia process left.
+
+**KV format, context and drafter tuning (2026-12-12).** Stock model unless stated.
+
+*KV quality.* `seppia ppl --prefill-tail` on real C++ (MSVC STL headers, `testing/qwen4/corpus-*.json`): prefill the document, then score its last 2,048 or 8,192 tokens, so the score depends on KV read back from deep context. In this build several names are aliases with identical results: `int8`=`fp8`=`k8v4` (the banner prints `kv fp8`), `int4`=`fp4`=`tq4`=`seal4`, `tq3`=`seal3`.
+
+| KV | 120K depth, NLL (vs bf16) | 240K, vs int8 | 480K, vs seal4 | KV MiB at 131K |
+|---|---|---|---|---|
+| bf16 | 0.1750 | — | — | 2,600 |
+| int8 | 0.1734 (-0.9%) | 0.29998 | does not fit | 1,320 |
+| seal4 | 0.1726 (-1.4%) | +0.2% | 0.11143 | 745 |
+| seal42 | 0.1775 (+1.4%) | — | — | 585 |
+| seal3 | 0.1777 (+1.6%) | +0.4% | +1.1% | 585 |
+| seal2 | 0.1862 (+6.4%) | +1.7% | +1.9% | 425 |
+
+8-bit and 4-bit are within noise of bf16 (one document each, so differences under ~1% are noise); 3-bit and especially 2-bit lose more as depth grows.
+
+*Context limits (vision + DFlash2 loaded, desktop holding ~1 GiB, peak sampled every 2 s).*
+- `int8` 262,144: 242,697-token prompt, peak ~23.5 GiB, prefill 6,546 tok/s, decode 336 tok/s.
+- `seal4` 524,288: 515,176-token prompt, retrieval pass, prefill 106 s (4,887 tok/s), decode 318 tok/s at depth, peak 23,872 MiB. At 243K it prefills 5,580-5,665 tok/s (about 14% slower than int8) and decodes 342 tok/s (same).
+- `seal2` 1,048,576: 1,027,811-token prompt, retrieval pass, prefill 252 s (4,088 tok/s), decode 292 tok/s at depth, but peak 24,225 of 24,576 MiB, which leaves no margin, plus the worst quality. Not used.
+
+Selected `seal4` at 524,288: twice the context at practically int8 quality, with the same VRAM margin as int8 at 262K. Rollback: `--quant kv=int8 --ctx 262144`. If a foreground GPU app causes failures on very long prompts, lower `--ctx` (for example 393216).
+
+*Drafters (seal4 512K server, median tok/s of 3 runs; greedy code thinking off, others sampled at the model defaults).*
+
+| Workload | DFlash2 | MTP | Hybrid (DFlash2+suffix) | None |
+|---|---|---|---|---|
+| Code, greedy | **610** | 446 | 581 | 205 |
+| Code task, thinking | **289** | 264 | 282 | 184 |
+| Full-file rewrite (copy-heavy) | 400 | **609** | 367 | 186 |
+| Prose | 206 | 200 | 206 | 183 |
+| Chat, thinking | 262 | 244 | **267** | 185 |
+
+DFlash2 stays: best or tied on everything except copying a file back, where MTP's acceptance is much higher (but variable: 336-686). Hybrid adds nothing without a suffix corpus. VRAM after load: no drafter 20.4 GiB, MTP 21.1, DFlash2 about 21.1.
+
+Router verification of the revised presets (separate llama-swap on port 8180): Heretic 8/8 plus 515K retrieval and 3,000-token decode, stock 8/8; unload returned VRAM to 721 MiB.
+
+Harnesses: `testing/qwen4/` (`smoke.mjs`, `long.mjs`, `refusal.mjs`, `sampled.mjs`, `drafters.mjs`; Node, since this PC has no Python). Results in `testing/qwen4/results/`.
+
+**Rollback.** There is no installed fallback model any more; restore the old NInfer setup from git history and re-download its artifacts if needed. To rebuild seppia: clone https://github.com/sfumato-ai/seppia into a temporary folder, `git checkout <commit>`, run `cmake --preset sm86` and `cmake --build --preset sm86` (see `testing/qwen4/build-seppia.bat`, whose `cd` line needs the clone path) from a VS x64 developer shell with CUDA 13.5 on PATH, then copy `build/sm86/seppia.exe` and the two CUDA DLLs into a new `runtimes/seppia-<commit>-windows-sm86-cu135/bin/`.
 
 Model files now live directly in `models/` under their original filenames. Swift's supporting files use the `Swift-1.5-Qwen3.8-27b.ninfer.` prefix. Revisions and hashes remain in `models/downloads.json`. This profile's 315 W `power-limit.json` is tracked in Git and still applies only to its matching GPU UUID. Historical log/backup paths retain their original layout; update model paths before restoring an older YAML backup.
 

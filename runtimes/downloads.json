@@ -16,12 +16,12 @@
       "sha256": "2a4dfa662eddf88d4ebf3a05cb842a06e313a60f7f8c1642e155448fcab7c480"
     },
     {
-      "name": "ninfer-3090-ashalliants",
-      "version": "0.17.0-rtx3090",
-      "directory": "ninfer-rtx3090-windows-0.17.0/ninfer-rtx3090-windows-x64-0.17.0-rtx3090",
-      "executable": "ninfer-serve.exe",
-      "url": "https://github.com/ashalliants/ninfer-3090/releases/download/v0.17.0-rtx3090/ninfer-rtx3090-windows-x64-0.17.0-rtx3090.zip",
-      "sha256": "0c230c7a9770aa2c16d7c469abb323202bc9d481ce2df61bfd2c289a858b3154"
+      "name": "seppia",
+      "version": "main-481aaae6d49cf50859b42f6e52d9cfa4724ec879 (built locally: cmake --preset sm86, CUDA 13.5, MSVC 14.52)",
+      "url": "https://github.com/sfumato-ai/seppia/tree/481aaae6d49cf50859b42f6e52d9cfa4724ec879",
+      "directory": "seppia-481aaae-windows-sm86-cu135",
+      "executable": "bin/seppia.exe",
+      "sha256": "c7c457de85544e99c5ffaec23d60128b847ffc3384494a15ccb9b4d41b075989"
     }
   ]
 }

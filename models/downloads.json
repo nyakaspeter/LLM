@@ -15,32 +15,60 @@
       "bytes": 22783241220
     },
     {
-      "repository": "WarlaxZ/Qwen3.8-27B-NInfer-3090",
-      "revision": "d47f2732d369acaec76dc44228f67c72b081df2f",
-      "file": "qwen3_8_27b.ninfer",
-      "bytes": 18982458624,
-      "sha256": "7f2a0086a071ee932c66106e1552d118a85cfec8ddef13c67a54cd64abb39706"
+      "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+      "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+      "file": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+      "bytes": 20516282464,
+      "sha256": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832"
     },
     {
-      "repository": "hamixdd/Swift-1.5-Qwen3.8-27B-W4A16-RTX3090-NInfer-v3",
-      "revision": "67a485e4afc1b83471bceba14637766b117a652e",
-      "file": "Swift-1.5-Qwen3.8-27b.ninfer",
-      "bytes": 20437521664,
-      "sha256": "7a8d0c2f73126e12cadf27dc79bbd6da7f72a0130f4346e1cfec7328cc9783d2"
+      "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+      "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+      "file": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+      "bytes": 11520258240,
+      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
     },
     {
-      "repository": "wacomctl672/Swift-1.5-Qwen3.8-27B-Uncensored-ninfer3090",
-      "revision": "6f8b1244bbcd8ebdb97235d5072816c5e82d2e33",
-      "file": "swift_1_5_qwen3_8_27b.ninfer",
-      "bytes": 18982457856,
-      "sha256": "4748870ccf2190ee769db4d44e734daa861961d7dfe0d24b6bee14f021baa8a6"
+      "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+      "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+      "file": "mmproj-BF16.gguf",
+      "bytes": 902822144,
+      "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
     },
     {
-      "repository": "WaveCut/Huihui-Qwen3.8-27B-abliterated-NInfer-v3",
-      "revision": "493a6485c71ad294fca25c3ac9e2c6f9fd696b5a",
-      "file": "Huihui-Qwen3.8-27B-abliterated-ninfer-v3.ninfer",
-      "bytes": 20437521664,
-      "sha256": "8f6bb9af02642d9b18560b51569879a60d6a3568876e0f3f46e9076d3be5c48c"
+      "repository": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+      "revision": "a31d2884817f3a887bf3df014d9ac4106a287b18",
+      "file": "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf",
+      "bytes": 20516282464,
+      "sha256": "40c7bdd2fd62becb73f69e1a2b921892047deff976376091ceba6419f8064e01"
+    },
+    {
+      "repository": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+      "revision": "a31d2884817f3a887bf3df014d9ac4106a287b18",
+      "file": "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00002-of-00002.gguf",
+      "bytes": 11520258240,
+      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+    },
+    {
+      "repository": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+      "revision": "a31d2884817f3a887bf3df014d9ac4106a287b18",
+      "file": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+      "bytes": 902822144,
+      "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+    },
+    {
+      "repository": "RadixArk/Qwen4-35B-A3B-Dflash2",
+      "revision": "162f0a55c9d0649a91eaf7d4514df15f6c5c95c8",
+      "file": "model.safetensors",
+      "bytes": 790326352,
+      "sha256": "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d"
+    },
+    {
+      "repository": "RadixArk/Qwen4-35B-A3B-Dflash2",
+      "revision": "162f0a55c9d0649a91eaf7d4514df15f6c5c95c8",
+      "file": "config.json",
+      "bytes": 2072,
+      "sha256": "62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f"
     }
   ]
 }
