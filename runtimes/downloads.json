@@ -17,11 +17,11 @@
     },
     {
       "name": "seppia",
-      "version": "main-481aaae6d49cf50859b42f6e52d9cfa4724ec879 (built locally: cmake --preset sm86, CUDA 13.5, MSVC 14.52)",
-      "url": "https://github.com/sfumato-ai/seppia/tree/481aaae6d49cf50859b42f6e52d9cfa4724ec879",
-      "directory": "seppia-481aaae-windows-sm86-cu135",
+      "version": "main-b0491ed91161c22f0ca86739393e6a48733aec54 (built locally: cmake --preset sm86, CUDA 13.5, MSVC 14.52)",
+      "url": "https://github.com/sfumato-ai/seppia/tree/b0491ed91161c22f0ca86739393e6a48733aec54",
+      "directory": "seppia-b0491ed-windows-sm86-cu135",
       "executable": "bin/seppia.exe",
-      "sha256": "c7c457de85544e99c5ffaec23d60128b847ffc3384494a15ccb9b4d41b075989"
+      "sha256": "3662987454c29972cf5fb4251f0721a777a32acc66077dd669bf0922d27b6e8a"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # RTX 3090 24 GB: Qwen4 35B-A3B, Qwen3.8 27B and Swift 1.5 on Windows
 
-Current selection (2026-12-12): Qwen4 35B-A3B (`qwen4-35b-a3b`) and its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`) on seppia, one preset per model (see "Qwen4 35B-A3B on seppia" below). From now on each model gets exactly one preset.
+Current selection (2026-12-13): four presets on seppia `b0491ed`, one per model: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). See "Qwen4 35B-A3B on seppia" and "Swift Qwen4 and seppia b0491ed" below. From now on each model gets exactly one preset.
 
 On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
 
@@ -13,13 +13,13 @@ On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's req
 - iamwavecut/ninfer-all: same-day release broke Qwen4 on 24 GB (issue #761), no Windows test host. Rejected.
 - spk-c/ninfer-all-rtx4090: SM89 target. Strata: Windows prompt cache never hits (#9499). llamAmpere/llama.cpp: viable fallback, slower (llama.cpp ~110-158 tok/s on a 3090).
 - **seppia (sfumato-ai/seppia), selected.** Reads the stock unsloth GGUF shards plus `mmproj`, serves OpenAI/Anthropic APIs, DFlash2/MTP drafters, sm86 kernels. License BUSL-1.1 (free for personal use and under $1M revenue).
-- The v0.6.4 release fails on this machine (`tier::HostRam: failed to allocate ... within RAM budget`). Main has the Windows pin-budget fixes (#148/#150/#151) and the tool-call boolean fix (#124). Built from `main` at `481aaae` with `cmake --preset sm86`, CUDA Toolkit 13.5 (installed via winget) and VS Build Tools 2026 (MSVC 14.52). The source checkout was deleted after the build; the commit is pinned in `runtimes/downloads.json`. `cublasLt64_13.dll` and `cudart64_13.dll` are copied next to the executable. The version string still says v0.6.4.
+- The v0.6.4 release fails on this machine (`tier::HostRam: failed to allocate ... within RAM budget`). Main has the Windows pin-budget fixes (#148/#150/#151) and the tool-call boolean fix (#124). First built from `main` at `481aaae` (now replaced by `b0491ed`, see below) with `cmake --preset sm86`, CUDA Toolkit 13.5 (installed via winget) and VS Build Tools 2026 (MSVC 14.52). The source checkout was deleted after the build; the commit is pinned in `runtimes/downloads.json`. `cublasLt64_13.dll` and `cudart64_13.dll` are copied next to the executable. The version string still says v0.6.4.
 
 **Weights.**
 - Stock: `unsloth/Qwen4-35B-A3B-GGUF` UD-IQ4_XS (shard 1 20.5 GB, shard 2 n-gram table IQ4_NL 11.5 GB) plus `mmproj-BF16.gguf`. Unsloth reports mean KLD 0.053, RULER 1.0 to 128K, and recommends it for 24 GB. All experts stay on the GPU. The 2026-12-07 MTP update is in the file.
 - Uncensored: `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF` UD-IQ4_XS. Heretic edits only attention/linear-attention outputs (layers 18-39) and shared-expert down projections (27-39); routed experts, MTP and n-gram table are untouched. Author reports 2/208 refusals and first-token KL ~0.05. Its shard 2 and mmproj are byte-identical to unsloth's and are NTFS hard links to them (no extra disk).
 - Drafter: `RadixArk/Qwen4-35B-A3B-Dflash2` (790 MB), used by both presets.
-- Considered: unsloth UD-Q4_K_XL (better KLD but does not fit), ISTA GSQ-RCO IQ3 (more headroom, worse independent KLD), SC117 abliterated (more refusals), Swift Qwen4 (UkisAI finetune, claims about half the thinking tokens and +7 pp Terminal-Bench/LCB; uncensored Swift Heretic published 2026-12-12). Swift is the next thing to A/B test.
+- Considered: unsloth UD-Q4_K_XL (better KLD but does not fit), ISTA GSQ-RCO IQ3 (more headroom, worse independent KLD), SC117 abliterated (more refusals), Swift Qwen4 (UkisAI finetune, claims about half the thinking tokens and +7 pp Terminal-Bench/LCB; uncensored Swift Heretic published 2026-12-12). Swift was added on 2026-12-13 (see below).
 
 **Settings (both presets, revised the same day; see "KV format, context and drafter tuning" below).** `--quant kv=seal4 --ctx 524288 --drafter dflash2 --embed-host --vision <mmproj>`. The first version used `kv=int8 --ctx 262144`; the table below was measured with it. seppia reads the GGUF's sampling defaults (temperature 1.0, top-p 0.95, top-k 20). At load the n-gram table is pinned in RAM (10.73 GiB, 0 VRAM) and automatic host KV parking shrinks itself to 3.4 GiB because Windows pins less than half the RAM; this is expected. The startup banner reports `dense=int8 ... kv fp8`. The profile's 315 W power limit applies as before (the tray detects `seppia.exe` from the YAML).
 
@@ -76,13 +76,37 @@ DFlash2 stays: best or tied on everything except copying a file back, where MTP'
 
 Router verification of the revised presets (separate llama-swap on port 8180): Heretic 8/8 plus 515K retrieval and 3,000-token decode, stock 8/8; unload returned VRAM to 721 MiB.
 
-Harnesses: `testing/qwen4/` (`smoke.mjs`, `long.mjs`, `refusal.mjs`, `sampled.mjs`, `drafters.mjs`; Node, since this PC has no Python). Results in `testing/qwen4/results/`.
+Harnesses: `testing/qwen4/` (`smoke.mjs`, `long.mjs`, `refusal.mjs`, `sampled.mjs`, `drafters.mjs`, `codeeval.mjs`; Node, since this PC has no Python). Results in `testing/qwen4/results/`.
 
 **Rollback.** There is no installed fallback model any more; restore the old NInfer setup from git history and re-download its artifacts if needed. To rebuild seppia: clone https://github.com/sfumato-ai/seppia into a temporary folder, `git checkout <commit>`, run `cmake --preset sm86` and `cmake --build --preset sm86` (see `testing/qwen4/build-seppia.bat`, whose `cd` line needs the clone path) from a VS x64 developer shell with CUDA 13.5 on PATH, then copy `build/sm86/seppia.exe` and the two CUDA DLLs into a new `runtimes/seppia-<commit>-windows-sm86-cu135/bin/`.
 
 Model files now live directly in `models/` under their original filenames. Swift's supporting files use the `Swift-1.5-Qwen3.8-27b.ninfer.` prefix. Revisions and hashes remain in `models/downloads.json`. This profile's 315 W `power-limit.json` is tracked in Git and still applies only to its matching GPU UUID. Historical log/backup paths retain their original layout; update model paths before restoring an older YAML backup.
 
 Measured on 2026-10-02. Workload: coding, tool calls and mostly single screenshots; client not yet selected. Target is the model's native 262,144-token context, with a 32,768-token output budget including reasoning. Context includes input, visual tokens, reasoning and answer. Reserving the full output budget leaves at most 229,376 input tokens before template overhead.
+
+## Swift Qwen4 and seppia b0491ed (2026-12-13)
+
+**Runtime update.** Rebuilt seppia from `main` at `b0491ed` (18 commits after `481aaae`, no new release; includes Qwen4 PDL/fusion work, the 3090 pruned-lm_head DFlash2 fix #152 and the 512K async KV parking stall fix #153). Same build steps and DLLs; the `481aaae` folder was deleted. Stock model on the new build: smoke 8/8; greedy code 623 tok/s (was 610); 515,176-token retrieval pass, prefill 4,902 tok/s, decode 363-369 tok/s at depth (was 318); peak 23,677 MiB.
+
+**Swift weights (one preset each, settings identical to the Qwen4 presets: seal4, 524,288, DFlash2, vision).**
+- `ukisai/Swift-Qwen4-35B-A3B-GGUF` IQ4_XS (unsloth recipe, 20.5 GB) plus its `mmproj-BF16.gguf`. IQ4_XS keeps the full 512K context with everything on the GPU; IQ4_NL (+1 GB) or Q4_K (+2-4 GB) would cost context or spill experts.
+- `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF` UD-IQ4_XS (only IQ4_XS-or-larger builds exist). Author reports 3/208 refusals.
+- Both use the same n-gram table (IQ4_NL) as the Qwen4 builds; shard 2 and the Heretic mmproj are NTFS hard links to the unsloth files. The DFlash2 drafter trained on base Qwen4 works unchanged (same speeds).
+
+**Measured (seppia b0491ed, seal4 524,288, DFlash2).**
+
+| Check | Qwen4 | Qwen4 Uncensored | Swift | Swift Uncensored |
+|---|---|---|---|---|
+| Smoke suite | 8/8 | 8/8 | 8/8 | 8/8 |
+| Mild over-refusal screen | 2/16 | 0/16 | — | 0/16 |
+| Coding eval, xhigh, 10 tasks x 5 | 44/50 | 46/50 | 49/50 | 49/50 |
+| Thinking tokens, total | 155K | ~86K | 80K | 78K |
+| Thinking, sum of per-task medians | 35.1K | 21.8K | 16.1K | 12.9K |
+| Wall time | 479 s | ~280 s | 249 s | 234 s |
+| 515K retrieval / decode at depth | pass / 363-369 | pass (481aaae) | pass / 346-398 | not run |
+| Decode speed (code greedy / thinking) | 623 / 270 | — | 626 / 318 | — |
+
+The coding eval (`testing/qwen4/codeeval.mjs`) asks for ten JavaScript functions (interval merge, duration parser, topological sort, Roman numerals, spiral, bracket balance, LCS, LRU cache, word wrap, expression evaluator) and runs hidden tests in Node. At `high` effort (2 rounds): Qwen4 18/20, Qwen4 Uncensored 20/20, Swift 19/20. Totals are dominated by LCS, whose thinking varies 5-32K per run (one Qwen4 run hit the 32K cap; one Qwen4 Uncensored answer exhausted Node's memory and was counted as a fail, so its totals are approximate). Per-task medians show the stable picture: Heretic uncensoring itself cuts Qwen4's thinking by ~38%, Swift by ~54%, and Swift Uncensored by ~63%. Decode speed per token is unchanged; Swift finishes sooner because it thinks less. Small test, but it agrees with UkisAI's claims. Swift is trained and benchmarked for `xhigh` reasoning effort.
 
 ## Machine and artifacts
 
