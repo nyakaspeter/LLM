@@ -1,6 +1,6 @@
 # RTX 3090 24 GB: Qwen4 35B-A3B, Qwen3.8 27B and Swift 1.5 on Windows
 
-Current selection (2026-12-13): four presets on seppia `b0491ed`, one per model: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). See "Qwen4 35B-A3B on seppia" and "Swift Qwen4 and seppia b0491ed" below. From now on each model gets exactly one preset.
+Current selection (2026-12-23): four presets on the official seppia 0.7.0 release, one per model: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). See "Qwen4 35B-A3B on seppia", "Swift Qwen4 and seppia b0491ed" and "seppia release comparison" below. From now on each model gets exactly one preset.
 
 On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC, and `START.bat` has been replaced by `LLM Server.exe`. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
 
@@ -107,6 +107,55 @@ Measured on 2026-10-02. Workload: coding, tool calls and mostly single screensho
 | Decode speed (code greedy / thinking) | 623 / 270 | — | 626 / 318 | — |
 
 The coding eval (`testing/qwen4/codeeval.mjs`) asks for ten JavaScript functions (interval merge, duration parser, topological sort, Roman numerals, spiral, bracket balance, LCS, LRU cache, word wrap, expression evaluator) and runs hidden tests in Node. At `high` effort (2 rounds): Qwen4 18/20, Qwen4 Uncensored 20/20, Swift 19/20. Totals are dominated by LCS, whose thinking varies 5-32K per run (one Qwen4 run hit the 32K cap; one Qwen4 Uncensored answer exhausted Node's memory and was counted as a fail, so its totals are approximate). Per-task medians show the stable picture: Heretic uncensoring itself cuts Qwen4's thinking by ~38%, Swift by ~54%, and Swift Uncensored by ~63%. Decode speed per token is unchanged; Swift finishes sooner because it thinks less. Small test, but it agrees with UkisAI's claims. Swift is trained and benchmarked for `xhigh` reasoning effort.
+
+## seppia release comparison (2026-12-23)
+
+Question: do the official releases beat the self-built `b0491ed` (0.6.4 + 61 commits, 50 commits before 0.7.0)? Tested the official `seppia-windows-x86_64-cu134.zip` of v0.7.0 (sha256 `97a28fb2...68d1`) and v0.8.3 (`14821e1e...6f4f`); 0.8.0-0.8.2 were skipped as superseded. Same preset flags as production (stock Qwen4 IQ4_XS, seal4, 524,288, DFlash2, vision), driver 621.40, 350 W limit (the profile's 315 W was not active), desktop holding 0.75-1.1 GiB. `b0491ed` was re-measured the same day.
+
+Pooled decode tok/s, 8 runs per cell in two rounds (0.8.3 default: 4 runs):
+
+| Workload | b0491ed | 0.7.0 | 0.8.3 default | 0.8.3 adjusted |
+|---|---|---|---|---|
+| Code, greedy | **620** | 577 | 510 | 541 |
+| Code, thinking | 283 | **304** | 248 | 275 |
+| Prose | 241 | **249** | 211 | 216 |
+| Chat, thinking | 278 | **290** | 251 | 252 |
+| File rewrite (very variable) | 622 | 814 | 460 | 410 |
+
+| Long context | b0491ed | 0.7.0 | 0.8.3 adjusted |
+|---|---|---|---|
+| 320K cold prefill | 60 s | 48 s | 46 s |
+| 2,000-token decode at 320K | 377 | 351 | 308 |
+| 514K cold prefill (two different prompts) | 105 s | 83-87 s | not run |
+| 2,000-token decode at 514K | 428-431 | 360-395 | not run |
+| Return to an earlier 322K chat | 0.8 s | 0.8 s | 46 s (1.0 s with default flags, on Swift) |
+| Peak VRAM at 514K | 23,808 MiB | 24,207 MiB | not run |
+
+All retrieval checks passed. Smoke 8/8 on all three (0.7.0 also 8/8 on Swift; 0.8.3 only with default flags). Swift coding eval, xhigh, 3 rounds: `b0491ed` 29/30, 0.7.0 28/30. Agent sessions on Swift (7 per build, 308 turns, two interleaved chats up to ~118K tokens): no crash or malformed tool call on either; the turns without a call were the model stopping to ask how to continue.
+
+- **0.7.0** is the best official release for this PC: prefill about 20-25% faster, sampled output 3-7% faster, but greedy code 7% slower, decode at depth 7-13% slower, and only about 370 MiB VRAM free at full 512K. If that ever fails, lower `--ctx` to about 458752 to regain the `b0491ed` margin (estimated from KV size, not tested).
+- **0.8.3** is slower on every decode workload: same draft acceptance, but 11-16% more time per step. By default its elastic MoE pins 6.5 GiB of experts, which pushes the n-gram table out of pinned RAM. `--max-batch 1 --moe-host-budget 2500M --vram-reserve 512M` ("adjusted") restores the pinned table but leaves no RAM for host KV parking, so switching chats re-reads the whole prompt; the 46 s above is caused by these flags, not by 0.8.3 itself. It adds batching, Glimmer 1.5 and NemoChonk support.
+- Known risk: seppia #346 (sm_86 `cudaErrorIllegalAddress` in long agent sessions) was reported on 0.7.0 and fixed only in 0.8.x. `b0491ed` predates the fixes too. Not reproduced here.
+
+### Selected: 0.7.0 at 524,288 (2026-12-23)
+
+The user chose 0.7.0 and kept the full 512K context (no other GPU-heavy apps run beside it). Only the executable path changed in the presets. Verified through llama-swap v260 with the profile YAML on port 8180, 350 W, desktop holding about 0.8 GiB: smoke 8/8 on all four presets; on Swift, two 513.6K-token prompts passed retrieval (prefill 83 s, decode 322-356 tok/s at depth, peak 24,195 of 24,576 MiB), follow-ups reused the cache (0.1 s), the switch to another model afterwards took 12.6 s, and unload returned VRAM to the idle level with no seppia process left. The `b0491ed` build was deleted afterwards at the user's request. Rollback: rebuild commit `b0491ed91161c22f0ca86739393e6a48733aec54` (`cmake --preset sm86`, CUDA 13.5, MSVC 14.52) and point the four `cmd` lines at it.
+
+### Parallel requests
+
+Swift IQ4_XS, 0.8.3 with default flags (`--max-batch auto` gave 3 slots). `b0491ed` and 0.7.0 queue requests and serve one at a time. One controlled run per cell (`multi2.mjs`).
+
+| Workload | b0491ed | 0.7.0 | 0.8.3 default |
+|---|---|---|---|
+| 4 code replies at once, 800 tokens each, total tok/s | 486 | 524 | **688** |
+| 4 prose replies at once, 800 tokens each, total tok/s | 238 | 258 | **315** |
+| 4 tool-calling agents at once, 8 turns each to ~33K tokens | 49.8 s | **46.8 s** | 66.1 s |
+| The same agents one after another | 45.2 s | **36.5 s** | 50.6 s |
+| Short question sent 1.5 s into a 2,500-token reply, first token | 8.8-9.3 s | 8.3-8.6 s | **0.05 s** |
+
+Batching raises total output by 20-40% for plain replies and removes the queue wait, but does not help tool-calling agents here: with 4 agents 0.8.3 evicted parked chats and re-read more prompt (174K tokens against 128K), and its log shows its fastest decode path off for tool-constrained turns. Agent wall times include sampled reply lengths (5.5-8.6K tokens in total). An earlier agent run with less equal work (`multi.mjs`) also had 0.8.3 slowest with 4 agents (53.9 s against 49.4 s for `b0491ed`). `--max-batch 4 --moe-host-budget 2500M --vram-reserve 512M` was worse (83.5 s in that run) because it disables host KV parking. Worth repeating after the RAM upgrade.
+
+Harness and raw results: `testing/qwen4/runtime-compare/`.
 
 ## Machine and artifacts
 

@@ -17,11 +17,11 @@
     },
     {
       "name": "seppia",
-      "version": "main-b0491ed91161c22f0ca86739393e6a48733aec54 (built locally: cmake --preset sm86, CUDA 13.5, MSVC 14.52)",
-      "url": "https://github.com/sfumato-ai/seppia/tree/b0491ed91161c22f0ca86739393e6a48733aec54",
-      "directory": "seppia-b0491ed-windows-sm86-cu135",
+      "version": "0.7.0",
+      "url": "https://github.com/sfumato-ai/seppia/releases/download/v0.7.0/seppia-windows-x86_64-cu134.zip",
+      "directory": "seppia-0.7.0-windows-cu134",
       "executable": "bin/seppia.exe",
-      "sha256": "3662987454c29972cf5fb4251f0721a777a32acc66077dd669bf0922d27b6e8a"
+      "sha256": "97a28fb28d96733ba9d960a4210e58d3d3d2e48f79b1a1725af455deb3ef68d1"
     }
   ]
 }

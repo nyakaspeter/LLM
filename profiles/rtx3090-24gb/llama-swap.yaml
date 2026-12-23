@@ -11,7 +11,7 @@ models:
   "qwen4-35b-a3b":
     name: "Qwen4 35B-A3B"
     cmd: >-
-      ./runtimes/seppia-b0491ed-windows-sm86-cu135/bin/seppia.exe serve ./models/unsloth/Qwen4-35B-A3B-GGUF/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf --vision ./models/unsloth/Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id qwen4-35b-a3b --no-banner
+      ./runtimes/seppia-0.7.0-windows-cu134/bin/seppia.exe serve ./models/unsloth/Qwen4-35B-A3B-GGUF/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf --vision ./models/unsloth/Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id qwen4-35b-a3b --no-banner
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
     capabilities:
@@ -27,7 +27,7 @@ models:
   "qwen4-35b-a3b-uncensored":
     name: "Qwen4 35B-A3B Uncensored"
     cmd: >-
-      ./runtimes/seppia-b0491ed-windows-sm86-cu135/bin/seppia.exe serve ./models/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF/Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf --vision ./models/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id qwen4-35b-a3b-uncensored --no-banner
+      ./runtimes/seppia-0.7.0-windows-cu134/bin/seppia.exe serve ./models/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF/Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf --vision ./models/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id qwen4-35b-a3b-uncensored --no-banner
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
     capabilities:
@@ -43,7 +43,7 @@ models:
   "swift-qwen4-35b-a3b":
     name: "Swift Qwen4 35B-A3B"
     cmd: >-
-      ./runtimes/seppia-b0491ed-windows-sm86-cu135/bin/seppia.exe serve ./models/ukisai/Swift-Qwen4-35B-A3B-GGUF/IQ4_XS/Swift-Qwen4-35B-A3B-IQ4_XS-00001-of-00002.gguf --vision ./models/ukisai/Swift-Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id swift-qwen4-35b-a3b --no-banner
+      ./runtimes/seppia-0.7.0-windows-cu134/bin/seppia.exe serve ./models/ukisai/Swift-Qwen4-35B-A3B-GGUF/IQ4_XS/Swift-Qwen4-35B-A3B-IQ4_XS-00001-of-00002.gguf --vision ./models/ukisai/Swift-Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id swift-qwen4-35b-a3b --no-banner
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
     capabilities:
@@ -59,7 +59,7 @@ models:
   "swift-qwen4-35b-a3b-uncensored":
     name: "Swift Qwen4 35B-A3B Uncensored"
     cmd: >-
-      ./runtimes/seppia-b0491ed-windows-sm86-cu135/bin/seppia.exe serve ./models/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf --vision ./models/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id swift-qwen4-35b-a3b-uncensored --no-banner
+      ./runtimes/seppia-0.7.0-windows-cu134/bin/seppia.exe serve ./models/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf --vision ./models/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id swift-qwen4-35b-a3b-uncensored --no-banner
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
     capabilities:
