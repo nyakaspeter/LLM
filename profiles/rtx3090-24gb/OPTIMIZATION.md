@@ -1,6 +1,6 @@
-# RTX 3090 24 GB: Qwen4 35B-A3B, Qwen3.8 27B and Swift 1.5 on Windows
+# RTX 3090 24 GB: Qwen4 35B-A3B, Muse Glimmer 1.5, Qwen3.8 27B and Swift 1.5 on Windows
 
-Current selection (2026-12-23): four presets on the official seppia 0.7.0 release, one per model: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). See "Qwen4 35B-A3B on seppia", "Swift Qwen4 and seppia b0491ed" and "seppia release comparison" below. From now on each model gets exactly one preset.
+Current selection (2026-12-24): one preset per model. Four run on the official seppia 0.7.0 release: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). Muse Glimmer 1.5 30B (`muse-glimmer-1.5-30b`) runs on glimmer-turbo-win 0.6.0; see "Muse Glimmer 1.5 30B". For the others see "Qwen4 35B-A3B on seppia", "Swift Qwen4 and seppia b0491ed" and "seppia release comparison" below. From now on each model gets exactly one preset.
 
 On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC, and `START.bat` has been replaced by `LLM Server.exe`. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
 
@@ -156,6 +156,101 @@ Swift IQ4_XS, 0.8.3 with default flags (`--max-batch auto` gave 3 slots). `b0491
 Batching raises total output by 20-40% for plain replies and removes the queue wait, but does not help tool-calling agents here: with 4 agents 0.8.3 evicted parked chats and re-read more prompt (174K tokens against 128K), and its log shows its fastest decode path off for tool-constrained turns. Agent wall times include sampled reply lengths (5.5-8.6K tokens in total). An earlier agent run with less equal work (`multi.mjs`) also had 0.8.3 slowest with 4 agents (53.9 s against 49.4 s for `b0491ed`). `--max-batch 4 --moe-host-budget 2500M --vram-reserve 512M` was worse (83.5 s in that run) because it disables host KV parking. Worth repeating after the RAM upgrade.
 
 Harness and raw results: `testing/qwen4/runtime-compare/`.
+
+## Muse Glimmer 1.5 30B (2026-12-23)
+
+Goal: best quant, runtime and settings on this PC with vision and at least 512K context; is 1M possible? Qwen4/Swift were not re-tested. Driver 621.40, 350 W limit (the profile's 315 W was not active), desktop holding about 0.8 GiB. All numbers are from this PC unless marked as published.
+
+**Model.** Dense 30B, 52 layers (39 with a 2,048-token sliding window, 13 global), native 1M context, vision, Meta's own DFlash-2 drafter. Sampling per Meta: temperature 1.0, top_p 0.95, top_k 64. Reasoning effort `low`/`medium`/`high`/`xhigh`; the template defaults to `xhigh`.
+
+**Runtime survey (Windows, 24 GB, vision, at least 512K).** Tested: glimmer-turbo-win 0.6.0 (patched llama.cpp, built locally) and seppia 0.8.3. seppia 0.7.0 cannot load the model. Not tested: Strata, ExLlamaV3 + TabbyAPI, OrtariaCore/Glimmer-3090, YURI (Linux), Basalt (Blackwell only). The glimmer-turbo-win patches were read before building: no network, process-launch or registry code. Commits after 0.6.0 only add Linux scripts.
+
+### Engine and quant comparison
+
+512K context, vision loaded, DFlash-2, reasoning low or off per case, 2 runs per case. Pooled decode tok/s:
+
+| Workload | gtw, Meta Q4_K, KV q4_1 | gtw, Meta Q4_K, KV q8_0 | gtw, Unsloth UD-IQ4_XS, KV q4_1 | seppia 0.8.3, Meta Q4_K, KV seal4 | seppia 0.8.3, KV int8 |
+|---|---|---|---|---|---|
+| Code | **384** | 367 | 263 | 134 | 124 |
+| Code, thinking | 154 | **163** | 108 | 56 | 58 |
+| File edit | **203** | 188 | 145 | 155 | 84 |
+| Prose | **110** | 106 | 75 | 42 | 42 |
+| Chat, thinking | 119 | **125** | 84 | 46 | 44 |
+| Time per decode step | 24.8 ms | 24.7 ms | 35.0 ms | about 42 ms | about 40 ms |
+| Tool-calling agent, 14 turns to 29K tokens | 23.1 s | **21.9 s** | 33.9 s | 225 s | 225 s |
+| Full-HD screenshot, time to first token | **4.0 s** | 40 s (CPU) | 5.3 s | 4.3 s | 4.3 s |
+| Lowest free VRAM in these tests | 1,292 MiB | 475 MiB | 526 MiB | 3,505 MiB | 3,503 MiB |
+
+- **KV q4_1 beats q8_0 here**: same speed, and q8_0 leaves too little VRAM for the image encoder, which then runs on the CPU (40 s per screenshot).
+- **seppia 0.8.3** needs `--vision dynamic --embed-host on --max-batch 1` to fit 512K, writes at about 40% of the speed and re-read the whole prompt on every agent turn. With batching left on it still re-read 71K tokens over 8 turns (78.5 s).
+- The Unsloth file cannot use the engine's fast 4-bit kernels, hence 35 ms instead of 25 ms per step.
+
+### Quant quality: Meta Q4_K or Unsloth UD-IQ4_XS
+
+Both on gtw at effort `low`, same problems and seeds. `exact.mjs` generates problems with one computed answer; the second set covers only the two types on which the files differed.
+
+| Test | Meta INT4 Q4_K | Unsloth UD-IQ4_XS |
+|---|---|---|
+| Exact answers, 5 types | 92/100 | 96/100 |
+| Exact answers, string and list steps | 166/200 | 175/200 |
+| Coding eval, 3 rounds | 30/30 | 29/30 |
+| Published top-1 agreement with BF16 / KLD (Unsloth) | 91.2% / 0.067 | 94.9% / 0.031 |
+
+Paired over the 300 exact problems: 18 solved only by Meta's file, 31 only by Unsloth's, p = 0.085 (two-sided sign test). So Unsloth's file is probably slightly more accurate on fiddly character and list work, but this does not prove it, and it writes about 30% slower. It was deleted after the comparison at the user's request (`unsloth/Muse-Glimmer-1.5-30B-GGUF`, sha256 `99ffe674d68fe1fa100f27b635cf7f75387f08a1660accad96a27609b89f412b`).
+
+### Long context
+
+One chat grown step by step, with a hidden code to find at every step, then 500 tokens of free writing. Meta Q4_K, KV q4_1.
+
+| Prompt tokens | Code found | Added read time | Writing tok/s |
+|---|---|---|---|
+| 31,595 | yes | 15 s | 170 |
+| 125,613 | yes | 63 s | 156 |
+| 253,429 | yes | 129 s | 127 |
+| 506,627 | yes | 402 s | 97 |
+
+512K settings: about 10 minutes to read a full prompt from scratch, follow-ups start in 0.2-0.3 s, lowest free VRAM 662 MiB, and a full-HD image afterwards still took 4.6 s on the GPU.
+
+### Is 1M possible?
+
+Yes. With `-c 1048576 -ub 512`, `SPEC_TREE_N=16`:
+
+| Prompt tokens | Code found | Added read time | Writing tok/s |
+|---|---|---|---|
+| 125,116 | yes | 80 s | 161 |
+| 508,062 | yes | 493 s | 90 |
+| 1,027,654 | yes | 1,262 s | 67 |
+
+About 31 minutes to read a full 1M prompt from scratch. Lowest free VRAM 549 MiB; a full-HD image after the 1M prompt took 12 s.
+
+- `-ub 2048` at 1M leaves too little VRAM for images (35-47 s on the CPU). `-ub 512` fixes this; reading a 32K prompt then drops from about 2,100 to 1,730 tok/s. Lowering `-ub` to 1024 or 768, disabling HiDraft or the W8A8 prefill buffers, or 768K context did not fix it on their own; 1024 with `--image-max-tokens 3072` or with 896K context did.
+- A 1M chat needs 4,761 MiB in the host cache, more than `--cache-ram 4096`, so it is not parked when another chat starts.
+- Eight slots (`-np 8 -kvu`) gave nothing: 4 agents took 57.9 s against 59.0 s with one slot, and images fell back to the CPU.
+
+### Reasoning effort
+
+Meta Q4_K, the same 40 string and list problems at every level:
+
+| Effort | Solved | Average tokens per answer |
+|---|---|---|
+| low | 33/40 | 407 |
+| medium | 40/40 | 918 |
+| high | 40/40 | 1,838 |
+| xhigh | 40/40 | 1,914 |
+
+Unsloth's file at `low` solved 35/40 of them. More thinking on Meta's file therefore gains more than the other quant does. These problems are too easy to show whether `xhigh` helps on hard work, so the preset keeps Meta's default (`xhigh`) and clients can send `reasoning_effort`.
+
+### Selected: Meta INT4 Q4_K on glimmer-turbo-win 0.6.0, 524,288 context
+
+Preset `muse-glimmer-1.5-30b`. One slot, KV q4_1 (sliding-window part q8_0), `-ub 2048`, `--mmproj-vram-swap` (image encoder shares VRAM with the model), draft tree 32, 4 GiB host cache. The `env` list is the engine's own `start.ps1` default set; without it the fast kernels are partly off. `GLIMMER_Q8_ATTN=1` is slightly approximate (published KLD change at most 0.00032).
+
+**1M alternative.** Same preset with `-c 1048576`, `-ub 512`, `--cache-ram 6144` and `SPEC_TREE_N=16`. Smoke 8/8, four image checks passed (4.2 s for a full-HD screenshot), 153 tok/s over all cases against 152 at 512K, agent session 26.5 s against 23.1 s. Costs: slower reading of short and medium prompts (about 1,730 against 2,100 tok/s at 32K) and less spare VRAM. Parking and restoring a full 1M chat with the larger cache was not tested.
+
+**Checked through llama-swap v260** with the profile YAML on port 8180: first answer after 20 s including the load, smoke 8/8 (tools, vision, thinking), two chats of 87K and 22K tokens taking turns (0.1-0.2 s to return to a parked chat), all four effort levels reach the template, switching to Qwen4 took 17.6 s and back 24.0 s, and unload returned VRAM to 767 MiB with no model process left.
+
+**Limits.** Engine 0.6.0 was published on 2026-12-22 by a single author, so expect fast changes. It reserves about 30 GB of Windows commit (9 GB really in RAM); the system-managed page file grew to about 11 GB during the tests. The 315 W profile limit was not tested with this model. Rollback: delete the preset and its group entry.
+
+Harness and raw results: `testing/glimmer/`.
 
 ## Machine and artifacts
 
