@@ -1,5 +1,4 @@
 {
-  "gpu_uuid": "GPU-cef0f4c7-457c-dce5-691b-6d6570ec12cc",
-  "enabled": true,
+  "gpu_name": "NVIDIA GeForce RTX 3090",
   "watts": 315
 }

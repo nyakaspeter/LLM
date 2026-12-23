@@ -10,11 +10,11 @@ The build uses the portable Zig 0.15.2 C++ toolchain under `app/toolchain/zig-x8
 
 ## Behavior
 
-- The selected `profiles/CURRENT` profile supplies YAML and optional UUID-bound power settings.
+- The selected `profiles/CURRENT` profile supplies YAML and optional power settings for its GPU model.
 - The router starts suspended, is assigned to a kill-on-close job, and resumes only after ownership is established. Its descendants are cleaned up if the tray crashes.
 - API calls run on a worker thread; menus remain responsive. Backend readiness supplies the display name and Unload availability.
 - Teal: ready with no loaded model. Amber: model ready. Muted teal: startup, shutdown or temporary API failure. Red: startup/worker failure.
-- GPU power changes follow configured backend process lifetime, including startup/loading. Limits are restored on unload, idle eviction, normal exit and owner crash. A mismatched GPU UUID skips power tuning.
+- GPU power changes follow configured backend process lifetime, including startup/loading. Limits are restored on unload, idle eviction, normal exit and owner crash. Power tuning is skipped, with the reason in `logs/native-tray.log`, when no installed GPU has the configured `gpu_name` or the card does not support the wattage. The full name must match, ignoring case; if several GPUs match, the first one listed by nvidia-smi is used.
 - The elevated helper validates the requested power against bounds reported by nvidia-smi. It cannot execute arbitrary command strings. It monitors its owner and retains the pre-load limit for restoration.
 - Power readings come from nvidia-smi, updated every three seconds while a model backend runs and about ten seconds while idle.
 - Startup uses a shortcut to the actual executable, with FileDescription/ProductName `LLM Server`. The old repository script shortcut is migrated if present.
@@ -24,7 +24,7 @@ The build uses the portable Zig 0.15.2 C++ toolchain under `app/toolchain/zig-x8
 
 `LLM Server.exe --smoke-test` validates profile parsing and embedded icons and writes `logs/native-smoke-test.json` without starting the server or changing startup settings.
 
-For lifecycle tests, build `app/tests/mock-backend.cpp` into `app/build/mock-backend.exe` using the same Zig C++ toolchain (`-target x86_64-windows-gnu -lws2_32`). Run `app/tests/Test-Lifecycle.ps1`. It uses an isolated profile, port 18080, and a dummy backend instead of model weights. `-WithPower` additionally tests this PC's configured 315 W limit and restoration; `-Crash` tests owner-crash cleanup. Power tests require the test GPU to be idle at its 350 W baseline. These switches are for local testing, not production profile selection.
+For lifecycle tests, build `app/tests/mock-backend.cpp` into `app/build/mock-backend.exe` using the same Zig C++ toolchain (`-target x86_64-windows-gnu -lws2_32`). Run `app/tests/Test-Lifecycle.ps1`. It uses an isolated profile, port 18080, and a dummy backend instead of model weights. `-WithPower` additionally tests the RTX 3090 profile's 315 W limit and restoration; `-SkipPower Model`, `Range` or `Disabled` tests that the server still starts when the GPU model does not match, the wattage is unsupported or the limit is turned off; `-Crash` tests owner-crash cleanup. `-Port` selects another port, so tests that do not change the power limit can run in parallel. Power tests require the test GPU to be idle at its 350 W baseline. These switches are for local testing, not production profile selection.
 
 `--root <directory> --port <number>` selects an isolated root/port for tests. `--monitor` monitors an existing server without claiming its processes or power settings.
 

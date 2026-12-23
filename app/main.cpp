@@ -86,7 +86,7 @@ std::wstring rootKey(const fs::path& root) {
 
 struct Config {
     fs::path root,profile,logs,router,yaml,pid;
-    std::string uuid;
+    std::string gpuName;
     bool power=false;
     unsigned watts=0;
     std::set<std::wstring> engines;
@@ -106,10 +106,10 @@ struct Config {
         }
         fs::path powerFile=profile/L"power-limit.json";
         if(fs::exists(powerFile)) {
-            json p=json::parse(readText(powerFile)); power=p.value("enabled",false); uuid=p.value("gpu_uuid","");
+            json p=json::parse(readText(powerFile)); power=p.value("enabled",true); gpuName=p.value("gpu_name","");
             double w=p.value("watts",0.0);
-            if(power && (!std::regex_match(uuid,std::regex("GPU-[A-Fa-f0-9-]+")) || w<=0 || w>10000 || engines.empty()))
-                throw std::runtime_error("Invalid profile power settings");
+            if(power && (gpuName.empty() || w<=0 || w>10000 || engines.empty()))
+                throw std::runtime_error("Invalid profile power settings; power-limit.json needs gpu_name and watts");
             watts=(unsigned)std::lround(w*1000);
         }
         fs::create_directories(logs);
@@ -123,7 +123,7 @@ struct GpuSmi {
         wchar_t system[MAX_PATH];
         if (!GetSystemDirectoryW(system, MAX_PATH)) return {};
         auto executable = (fs::path(system) / L"nvidia-smi.exe").wstring();
-        auto command = quote(executable) + L" -i " + quote(wide(id)) + L" " + arguments;
+        auto command = quote(executable) + (id.empty() ? std::wstring() : L" -i " + quote(wide(id))) + L" " + arguments;
         SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
         HANDLE reader, writer;
         if (!CreatePipe(&reader, &writer, &inherit, 0)) return {};
@@ -152,10 +152,18 @@ struct GpuSmi {
         return std::string(buffer, size);
     }
 
-    bool init(const std::string& uuid, bool exact = false) {
-        if (std::regex_match(uuid, std::regex("GPU-[A-Fa-f0-9-]+"))) {
-            id = uuid;
-            if (!run(L"--query-gpu=uuid --format=csv,noheader").empty()) return true;
+    // Selects the first GPU whose full nvidia-smi name matches, ignoring case.
+    // Comparing the full name keeps a Ti or laptop variant from matching the base model.
+    bool init(const std::string& name, bool exact = false) {
+        id.clear();
+        std::istringstream gpus(name.empty() ? std::string() : run(L"--query-gpu=uuid,name --format=csv,noheader"));
+        for (std::string line; std::getline(gpus, line);) {
+            line.erase(line.find_last_not_of(" \r\t") + 1);
+            auto comma = line.find(", ");
+            if (comma == std::string::npos) continue;
+            auto uuid = line.substr(0, comma);
+            if (!std::regex_match(uuid, std::regex("GPU-[A-Fa-f0-9-]+"))) continue;
+            if (lower(wide(line.substr(comma + 2))) == lower(wide(name))) { id = uuid; return true; }
         }
         if (exact) return false;
         id = "0";
@@ -188,8 +196,9 @@ struct GpuSmi {
 };
 // The helper is a second invocation of this executable, elevated only for power writes.
 // Shared state contains no command strings or file paths to execute.
+// state: 1 ready, 2 limit applied, 3 stopped, 4 failed, 5 skipped (no matching GPU), 6 skipped (limit out of range).
 struct SharedPower { volatile LONG state,loaded,stop,current; unsigned original; };
-int powerHelper(DWORD ownerId,const std::wstring& token,const std::string& uuid,unsigned watts) {
+int powerHelper(DWORD ownerId,const std::wstring& token,const std::string& gpuName,unsigned watts) {
     Handle owner(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,ownerId));
     if(!owner.h) return 2;
     wchar_t ownerPath[32768]; DWORD length=32768;
@@ -199,11 +208,10 @@ int powerHelper(DWORD ownerId,const std::wstring& token,const std::string& uuid,
     auto shared=(SharedPower*)MapViewOfFile(mapping,FILE_MAP_ALL_ACCESS,0,0,sizeof(SharedPower));
     if(!shared) return 2;
     GpuSmi nv; bool changed=false,failed=false; unsigned original=0;
-    if(!nv.init(uuid,true)) { InterlockedExchange(&shared->state,5); UnmapViewOfFile(shared); return 0; }
+    if(!nv.init(gpuName,true)) { InterlockedExchange(&shared->state,5); UnmapViewOfFile(shared); return 0; }
     unsigned minimum=0,maximum=0;
-    if(!nv.limit(&minimum,&maximum) || watts<minimum || watts>maximum) {
-        InterlockedExchange(&shared->state,4); UnmapViewOfFile(shared); return 2;
-    }
+    if(!nv.limit(&minimum,&maximum)) { InterlockedExchange(&shared->state,4); UnmapViewOfFile(shared); return 2; }
+    if(watts<minimum || watts>maximum) { InterlockedExchange(&shared->state,6); UnmapViewOfFile(shared); return 0; }
     InterlockedExchange(&shared->current,(LONG)nv.limit());
     InterlockedExchange(&shared->state,1);
     unsigned ticks=0;
@@ -235,11 +243,11 @@ int powerHelper(DWORD ownerId,const std::wstring& token,const std::string& uuid,
 }
 
 struct PowerSession {
-    Handle mapping,helper; SharedPower* shared=nullptr;
+    Handle mapping,helper; SharedPower* shared=nullptr; std::string skipped;
     bool start(const Config& cfg) {
         if(!cfg.power) return false;
-        // UUID mismatch intentionally skips tuning on an unrelated PC/GPU.
-        // The elevated helper validates UUID and bounds; keep its driver out of the UI process.
+        // A different GPU model, or a limit this card does not support, skips tuning; the server still starts.
+        // The elevated helper validates the model and bounds; keep its driver out of the UI process.
         GUID guid; CoCreateGuid(&guid); wchar_t text[40]; StringFromGUID2(guid,text,40);
         std::wstring token=std::to_wstring(GetCurrentProcessId())+L"-"+text;
         mapping.reset(CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,sizeof(SharedPower),(L"Local\\LLMPower-"+token).c_str()));
@@ -247,18 +255,22 @@ struct PowerSession {
         shared=(SharedPower*)MapViewOfFile(mapping,FILE_MAP_ALL_ACCESS,0,0,sizeof(SharedPower));
         if(!shared) throw std::runtime_error("Cannot map power helper state");
         ZeroMemory(shared,sizeof(SharedPower));
-        std::wstring args=L"--power-helper "+std::to_wstring(GetCurrentProcessId())+L" "+quote(token)+L" "+quote(wide(cfg.uuid))+L" "+std::to_wstring(cfg.watts);
+        std::wstring args=L"--power-helper "+std::to_wstring(GetCurrentProcessId())+L" "+quote(token)+L" "+quote(wide(cfg.gpuName))+L" "+std::to_wstring(cfg.watts);
         SHELLEXECUTEINFOW info{sizeof(info)}; info.fMask=SEE_MASK_NOCLOSEPROCESS|SEE_MASK_NOASYNC;
         info.lpVerb=L"runas"; auto executable=exePath().wstring(); info.lpFile=executable.c_str(); info.lpParameters=args.c_str(); info.nShow=SW_HIDE;
         if(!ShellExecuteExW(&info)) throw std::runtime_error("GPU power permission was declined or the helper could not start");
         helper.reset(info.hProcess);
         for(int n=0;n<150;++n) {
-            if(shared->state==1) return true;
-            if(shared->state==5) {
+            // Wait before reading the state: a skipping helper reports its reason and exits at once.
+            bool exited=WaitForSingleObject(helper,100)==WAIT_OBJECT_0;
+            LONG state=shared->state;
+            if(state==1) return true;
+            if(state==5||state==6) {
+                skipped="GPU power limit skipped: "+(state==5?"no GPU named "+cfg.gpuName:std::to_string(cfg.watts/1000)+" W is outside this GPU's supported range");
                 WaitForSingleObject(helper,1000);
                 UnmapViewOfFile(shared); shared=nullptr; helper.reset(); mapping.reset(); return false;
             }
-            if(shared->state==4 || WaitForSingleObject(helper,100)==WAIT_OBJECT_0) break;
+            if(exited||state==4) break;
         }
         throw std::runtime_error("GPU power helper failed to become ready");
     }
@@ -430,6 +442,7 @@ struct App {
                 DWORD code=1; GetExitCodeProcess(validation,&code); if(code) throw std::runtime_error("Configuration validation failed; see native-validation-error.log");
                 if(!stopping()) {
                     power.start(cfg);
+                    if(!power.skipped.empty()) log(power.skipped);
                     if(power.helper.h) writeText(cfg.logs/L"native-power-helper.pid",std::to_string(GetProcessId(power.helper)));
                 }
                 if(!stopping()) {
@@ -437,7 +450,7 @@ struct App {
                     ownRouter=true; writeText(cfg.pid,std::to_string(routerId));
                 }
             }
-            if(!power.shared) { nv=std::make_unique<GpuSmi>(); nv->init(cfg.uuid); }
+            if(!power.shared) { nv=std::make_unique<GpuSmi>(); nv->init(cfg.gpuName); }
             auto started=GetTickCount64(); bool everReady=existing;
             unsigned counter=0;
             while(!stopping()) {

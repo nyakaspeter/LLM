@@ -1,4 +1,4 @@
-param([switch]$WithPower, [switch]$Crash, [string]$ApplicationPath)
+param([switch]$WithPower, [ValidateSet('Model','Range','Disabled')][string]$SkipPower, [switch]$Crash, [string]$ApplicationPath, [int]$Port = 18080)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $fixture = Join-Path $root ('profiles\rtx3090-24gb\testing\native-' + [guid]::NewGuid().ToString('N'))
@@ -11,7 +11,7 @@ $backend = (Join-Path $fixture 'mock-backend.exe').Replace('\','/')
 $yaml = @'
 healthCheckTimeout: 10
 globalTTL: 0
-startPort: 19000
+startPort: STARTPORT
 models:
   mock:
     name: Native lifecycle test
@@ -20,8 +20,19 @@ models:
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /v1/models
 '@
-Set-Content -LiteralPath (Join-Path $profile 'llama-swap.yaml') -Value $yaml.Replace('BACKEND',$backend)
+Set-Content -LiteralPath (Join-Path $profile 'llama-swap.yaml') -Value $yaml.Replace('BACKEND',$backend).Replace('STARTPORT',[string]($Port + 1000))
 if ($WithPower) { Copy-Item -LiteralPath (Join-Path $root 'profiles\rtx3090-24gb\power-limit.json') -Destination (Join-Path $profile 'power-limit.json') }
+if ($SkipPower) {
+    # The server must still start, without touching the limit, on another GPU model, an unsupported wattage or a disabled limit.
+    $gpu = @(& nvidia-smi --query-gpu=name --format=csv,noheader)[0]
+    $settings = switch ($SkipPower) {
+        'Model' { @{ gpu_name = "$gpu Other"; watts = 315 } }
+        'Range' { @{ gpu_name = $gpu; watts = 9999 } }
+        'Disabled' { @{ enabled = $false; gpu_name = $gpu; watts = 315 } }
+    }
+    Set-Content -LiteralPath (Join-Path $profile 'power-limit.json') -Value ($settings | ConvertTo-Json)
+    $limitBefore = @(& nvidia-smi --query-gpu=power.limit --format=csv,noheader,nounits)[0]
+}
 $application = if ($ApplicationPath) { (Resolve-Path -LiteralPath $ApplicationPath).Path } else { Join-Path $root 'LLM Server.exe' }
 $report = Join-Path $profile 'logs\native-tray-status.json'
 function Read-Status { try { Get-Content -LiteralPath $report -Raw | ConvertFrom-Json } catch { $null } }
@@ -36,7 +47,7 @@ function Wait-Status([string]$icon) {
     throw "Timed out waiting for $icon; last state: $($state | ConvertTo-Json -Compress)"
 }
 Write-Output "Fixture: $fixture"
-$process = Start-Process -FilePath $application -ArgumentList ('--root "' + $fixture + '" --port 18080') -WindowStyle Hidden -PassThru
+$process = Start-Process -FilePath $application -ArgumentList ('--root "' + $fixture + '" --port ' + $Port) -WindowStyle Hidden -PassThru
 $null = $process.Handle
 try {
     $state = Wait-Status 'ready'
@@ -56,7 +67,7 @@ try {
             Write-Output ('Native power helper: {0:N1} MB working set, {1:N1} MB private' -f ($p.WorkingSet64/1MB), ($p.PrivateMemorySize64/1MB))
         }
     }
-    $null = Invoke-RestMethod http://127.0.0.1:18080/v1/chat/completions -Method Post -ContentType application/json -Body '{"model":"mock","messages":[{"role":"user","content":"test"}]}'
+    $null = Invoke-RestMethod http://127.0.0.1:$Port/v1/chat/completions -Method Post -ContentType application/json -Body '{"model":"mock","messages":[{"role":"user","content":"test"}]}'
     $state = Wait-Status 'loaded'
     if ($state.model -ne 'Native lifecycle test') { throw 'Loaded display name is wrong' }
     Write-Output 'Model process launch, display name and amber state passed.'
@@ -66,11 +77,23 @@ try {
         if ([double]$limit -ne 315) { throw "Expected 315 W, got $limit" }
         Write-Output 'GPU limit applied at backend start.'
     }
+    if ($SkipPower) {
+        Start-Sleep -Seconds 2
+        $limit = @(& nvidia-smi --query-gpu=power.limit --format=csv,noheader,nounits)[0]
+        if ($limit -ne $limitBefore) { throw "Skipped limit changed the GPU from $limitBefore to $limit W" }
+        if ($SkipPower -eq 'Disabled') {
+            if (Test-Path -LiteralPath (Join-Path $profile 'logs\native-power-helper.pid')) { throw 'Disabled limit still started the power helper' }
+        } else {
+            $reason = if ($SkipPower -eq 'Model') { 'no GPU named' } else { 'outside this GPU' }
+            if (!(Select-String -LiteralPath (Join-Path $profile 'logs\native-tray.log') -SimpleMatch $reason -Quiet)) { throw 'Skip reason was not logged' }
+        }
+        Write-Output "Power limit skipped ($SkipPower); server kept running at $limit W."
+    }
     if ($Crash) {
         Stop-Process -Id $process.Id
         $process.WaitForExit()
         Start-Sleep -Seconds 3
-        if (Get-NetTCPConnection -LocalPort 18080 -State Listen -ErrorAction SilentlyContinue) { throw 'Router survived owner crash' }
+        if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) { throw 'Router survived owner crash' }
         if ($WithPower) {
             $limit = & nvidia-smi --query-gpu=power.limit --format=csv,noheader,nounits
             if ([double]$limit -ne 350) { throw "GPU restoration after owner crash failed: $limit" }
@@ -91,7 +114,7 @@ try {
     $cmd = Start-Process -FilePath $application -ArgumentList ('--root "' + $fixture + '" --exit') -WindowStyle Hidden -Wait -PassThru
     if (!$process.WaitForExit(15000)) { throw 'Native shutdown timed out' }
     if ($process.ExitCode -ne 0) { throw "Native exit code $($process.ExitCode)" }
-    if (Get-NetTCPConnection -LocalPort 18080 -State Listen -ErrorAction SilentlyContinue) { throw 'Router survived shutdown' }
+    if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) { throw 'Router survived shutdown' }
     if (Test-Path -LiteralPath (Join-Path $profile 'logs\router.pid')) { throw 'PID file survived shutdown' }
     Write-Output 'Shutdown, job cleanup and PID cleanup passed.'
 } finally {

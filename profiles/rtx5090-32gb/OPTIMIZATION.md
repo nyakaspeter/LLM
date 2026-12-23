@@ -9,9 +9,9 @@ This profile uses Qwen3.8 27B QUASAR NVFP4 QAT and Swift 1.5 mixed NVFP4/FP8 thr
 | Qwen3.8 27B (QUASAR) | 262144 | FP8 | DFlash2, 11 drafts | 8192 | On |
 | Swift 1.5 | 262144 | FP8 | DFlash2, 9 drafts | 4096 | Off |
 
-Both profiles retain vision, tools and reasoning. One generation runs at a time; switching unloads the previous model. No idle unloading. Default output allowance is 32768 tokens, within the total input/output context. The selected sampling and allocation arguments are authoritative in this profile's llama-swap.yaml.
+Both profiles retain vision, tools and reasoning. One generation runs at a time; switching unloads the previous model. Models unload after one hour idle. Default output allowance is 32768 tokens, within the total input/output context. The selected sampling and allocation arguments are authoritative in this profile's llama-swap.yaml.
 
-The GPU was tuned to a 450 W limit. The actual UUID and wattage live in this profile's ignored power-limit.json; fresh clones do not receive those settings. No undervolting, overclocking or locked clocks were applied. Models and runtime installations are shared root artifacts, while this profile's logs and testing remain local.
+The GPU was tuned to a 450 W limit. The limit is stored in this profile's tracked power-limit.json and applies to any GPU named NVIDIA GeForce RTX 5090. No undervolting, overclocking or locked clocks were applied. Models and runtime installations are shared root artifacts, while this profile's logs and testing remain local.
 
 ## Measured results, 1 October 2026
 
@@ -35,4 +35,4 @@ From the repository root, validate with:
 & ./runtimes/llama-swap-260-windows-amd64/llama-swap.exe -config ./profiles/rtx5090-32gb/llama-swap.yaml -validate
 ```
 
-Select with scripts/Select-Profile.ps1 -Profile rtx5090-32gb, which writes profiles/CURRENT. START.bat reads that selector, uses this profile's YAML and logs, and optionally applies its GPU-matched power configuration. Press any key for cleanup and power restoration. Keep all machine-specific tests, logs and power settings under this profile.
+Select with scripts/Select-Profile.ps1 -Profile rtx5090-32gb, which writes profiles/CURRENT. `LLM Server.exe` reads that selector, uses this profile's YAML and logs, and applies its power limit if the GPU model matches. Choose Exit in the tray menu to stop the server and restore the previous limit. Keep all machine-specific tests and logs under this profile.

@@ -2,7 +2,7 @@
 
 Current selection (2026-12-13): four presets on seppia `b0491ed`, one per model: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). See "Qwen4 35B-A3B on seppia" and "Swift Qwen4 and seppia b0491ed" below. From now on each model gets exactly one preset.
 
-On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
+On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC, and `START.bat` has been replaced by `LLM Server.exe`. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
 
 ## Qwen4 35B-A3B on seppia (2026-12-12)
 
@@ -80,7 +80,7 @@ Harnesses: `testing/qwen4/` (`smoke.mjs`, `long.mjs`, `refusal.mjs`, `sampled.mj
 
 **Rollback.** There is no installed fallback model any more; restore the old NInfer setup from git history and re-download its artifacts if needed. To rebuild seppia: clone https://github.com/sfumato-ai/seppia into a temporary folder, `git checkout <commit>`, run `cmake --preset sm86` and `cmake --build --preset sm86` (see `testing/qwen4/build-seppia.bat`, whose `cd` line needs the clone path) from a VS x64 developer shell with CUDA 13.5 on PATH, then copy `build/sm86/seppia.exe` and the two CUDA DLLs into a new `runtimes/seppia-<commit>-windows-sm86-cu135/bin/`.
 
-Model files now live directly in `models/` under their original filenames. Swift's supporting files use the `Swift-1.5-Qwen3.8-27b.ninfer.` prefix. Revisions and hashes remain in `models/downloads.json`. This profile's 315 W `power-limit.json` is tracked in Git and still applies only to its matching GPU UUID. Historical log/backup paths retain their original layout; update model paths before restoring an older YAML backup.
+Model files live in `models/<owner>/<repository>/` under their original filenames. Revisions and hashes remain in `models/downloads.json`. This profile's 315 W `power-limit.json` is tracked in Git and, since 2026-12-23, applies to any GPU named `NVIDIA GeForce RTX 3090` instead of one GPU UUID. Historical log/backup paths retain their original layout; update model paths before restoring an older YAML backup.
 
 Measured on 2026-10-02. Workload: coding, tool calls and mostly single screenshots; client not yet selected. Target is the model's native 262,144-token context, with a 32,768-token output budget including reasoning. Context includes input, visual tokens, reasoning and answer. Reserving the full output budget leaves at most 229,376 input tokens before template overhead.
 
@@ -240,7 +240,7 @@ Power telemetry samples GPU draw and temperature every approximately 200 ms. Ene
 
 The initial recommendation was 325 W before the finer trials: on DFlash it retains approximately 97% of the 350 W decode rate, makes total requests approximately 3.4% longer, and reduces mean GPU draw about 6.5% and GPU energy/request about 3.7%. 300 W is an alternative for stronger power reduction: about 14% lower draw and 6% lower energy/request, with about 9% longer requests. At 275 W the small additional energy saving costs substantially more speed; 225/200 W consume more GPU energy per request because of their longer runtimes. These conclusions apply to this cold 20K coding fixture. Near-limit 168K/250K prefill and a full 32K response were not rerun at the selected limit.
 
-The tracked profile-specific `power-limit.json` enables 315 W only for GPU `GPU-cef0f4c7-457c-dce5-691b-6d6570ec12cc`. The shared launcher applies it for either preset and restores the limit captured at startup when stopping. Windows UAC elevation is required for the helper. To use the stock limit instead, stop the server and set `enabled` to false. Do not copy this GPU UUID to another PC. Benchmark helpers also restore the original limit in cleanup and after owner exit.
+The tracked profile-specific `power-limit.json` enables 315 W for any GPU named `NVIDIA GeForce RTX 3090` (until 2026-12-23 it was tied to this PC's GPU UUID). The shared launcher applies it for either preset and restores the limit captured at startup when stopping. Windows UAC elevation is required for the helper. To use the stock limit instead, stop the server and add `"enabled": false`. Other RTX 3090 cards can have a different default limit, so check the value on each PC. Benchmark helpers also restore the original limit in cleanup and after owner exit.
 
 Initial interrupted trials and rejected flag combinations are excluded. A request-log path left over from the temporary profile split failed startup; subsequent starts used the consolidated profile path. An initial cached-repeat trial and a trial with changing prompt tags were replaced by the fixed, uncached comparison. The runtime requires positive response-store capacities and rejects explicit context-cache capacities with `--no-prefix-reuse`; the final benchmark arguments account for both restrictions. These were harness/setup issues rather than power-limit failures. All trials stayed at or below 350 W.
 
@@ -269,7 +269,7 @@ Changes below are relative to that preset's 350 W measurements. Energy is the ap
 
 The earlier selected power limit was 300 W after comparing absolute latency and energy savings; the final user-selected setting is now 315 W for both presets (90% of 350 W). DFlash measured 12.243 seconds per request versus 11.953 seconds at 310 W and 11.258 seconds at 350 W: approximately 0.29 and 0.98 seconds longer respectively on the cold 20K/512-output fixture. Longer workloads may have larger absolute differences. START.bat applies it when starting the server and restores the limit captured at startup when stopping.
 
-Current power limit: 315 W for every preset in this hardware profile, explicitly selected by the user. START.bat applies this machine-local setting on startup and restores the limit captured at startup on exit.
+Current power limit: 315 W for every preset in this hardware profile, explicitly selected by the user. `LLM Server.exe` applies it while a model backend is running and restores the previous limit afterwards.
 
 ## Swift 1.5 addition
 
