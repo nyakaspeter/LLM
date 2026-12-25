@@ -8,6 +8,62 @@ unloadTimeout: 10
 sendLoadingState: false
 startPort: 5800
 models:
+  "muse-glimmer-1.5-30b":
+    name: "Muse Glimmer 1.5 30B"
+    cmd: >-
+      ./runtimes/qengine-2.7.0-win-x64/python/python.exe ./runtimes/qengine-2.7.0-win-x64/server/app.py --model ./models/meta-models/Muse-Glimmer-1.5-30B-INT4 --max-ctx 1048576 --host 127.0.0.1 --port ${PORT} --metrics-host 127.0.0.1 --metrics-port 9393 --served-name muse-glimmer-1.5-30b --log-file 0
+    env:
+      - "QE_LIB=./runtimes/qengine-2.7.0-win-x64/build/qglimmer.dll"
+      - "GLIMMER_SLOTS=8"
+      - "GLIMMER_POOL_GB=7" # About 1.6M tokens of chats on the GPU; leaves about 1 GB free.
+      - "GLIMMER_HOST_GB=9" # RAM for idle chats.
+      - "QE_FETCH_ASSETS=0"
+      - "QE_DIAG_LOG="
+      - "PYTHONUTF8=1"
+    concurrencyLimit: 32
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    capabilities:
+      in: [text, image]
+      out: [text]
+      tools: true
+      context: 1048576
+      reasoning: true
+      reasoning_efforts: [low, medium, high, xhigh]
+      disableAuto: true
+    metadata:
+      contextWindow: 1048576
+      kv: "4-bit"
+      speculation: "dflash2"
+  "muse-glimmer-1.5-30b-uncensored":
+    name: "Muse Glimmer 1.5 30B Uncensored"
+    cmd: >-
+      ./runtimes/qengine-2.7.0-win-x64/python/python.exe ./runtimes/qengine-2.7.0-win-x64/server/app.py --model ./models/meta-models/Muse-Glimmer-1.5-30B-INT4 --max-ctx 1048576 --host 127.0.0.1 --port ${PORT} --metrics-host 127.0.0.1 --metrics-port 9393 --served-name muse-glimmer-1.5-30b-uncensored --log-file 0
+    env:
+      - "QE_LIB=./runtimes/qengine-2.7.0-win-x64/build/qglimmer.dll"
+      - "GLIMMER_SLOTS=8"
+      - "GLIMMER_POOL_GB=7" # About 1.6M tokens of chats on the GPU; leaves about 1 GB free.
+      - "GLIMMER_HOST_GB=9" # RAM for idle chats.
+      - "QE_STEER=./models/alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction/Muse-Glimmer-1.5-30B-refusal-direction.gguf" # Removes refusals while running; same weights as the stock preset.
+      - "QE_STEER_META=./profiles/rtx3090-24gb/glimmer-uncensored.json"
+      - "QE_FETCH_ASSETS=0"
+      - "QE_DIAG_LOG="
+      - "PYTHONUTF8=1"
+    concurrencyLimit: 32
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    capabilities:
+      in: [text, image]
+      out: [text]
+      tools: true
+      context: 1048576
+      reasoning: true
+      reasoning_efforts: [low, medium, high, xhigh]
+      disableAuto: true
+    metadata:
+      contextWindow: 1048576
+      kv: "4-bit"
+      speculation: "dflash2"
   "qwen4-35b-a3b":
     name: "Qwen4 35B-A3B"
     cmd: >-
@@ -29,7 +85,7 @@ models:
   "qwen4-35b-a3b-uncensored":
     name: "Qwen4 35B-A3B Uncensored"
     cmd: >-
-      ./runtimes/seppia-0.7.0-windows-cu134/bin/seppia.exe serve ./models/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF/Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf --vision ./models/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id qwen4-35b-a3b-uncensored --no-banner
+      ./runtimes/seppia-0.7.0-windows-cu134/bin/seppia.exe serve ./models/unsloth/Qwen4-35B-A3B-GGUF/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf --lora ./models/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF/lora/Qwen4-35B-A3B-Uncensored-Heretic-v3-LoRA.gguf --vision ./models/unsloth/Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id qwen4-35b-a3b-uncensored --no-banner
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
     capabilities:
@@ -65,7 +121,7 @@ models:
   "swift-qwen4-35b-a3b-uncensored":
     name: "Swift Qwen4 35B-A3B Uncensored"
     cmd: >-
-      ./runtimes/seppia-0.7.0-windows-cu134/bin/seppia.exe serve ./models/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf --vision ./models/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id swift-qwen4-35b-a3b-uncensored --no-banner
+      ./runtimes/seppia-0.7.0-windows-cu134/bin/seppia.exe serve ./models/ukisai/Swift-Qwen4-35B-A3B-GGUF/IQ4_XS/Swift-Qwen4-35B-A3B-IQ4_XS-00001-of-00002.gguf --lora ./models/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/lora/Swift-Qwen4-35B-A3B-Uncensored-Heretic-LoRA.gguf --vision ./models/ukisai/Swift-Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf --drafter dflash2 --drafter-path ./models/RadixArk/Qwen4-35B-A3B-Dflash2 --quant kv=seal4 --ctx 524288 --embed-host --host 127.0.0.1 --port ${PORT} --model-id swift-qwen4-35b-a3b-uncensored --no-banner
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
     capabilities:
@@ -80,33 +136,6 @@ models:
       contextWindow: 524288
       kv: "seal4"
       speculation: "dflash2"
-  "muse-glimmer-1.5-30b":
-    name: "Muse Glimmer 1.5 30B"
-    cmd: >-
-      ./runtimes/qengine-2.7.0-win-x64/python/python.exe ./runtimes/qengine-2.7.0-win-x64/server/app.py --model ./models/meta-models/Muse-Glimmer-1.5-30B-INT4 --max-ctx 1048576 --host 127.0.0.1 --port ${PORT} --metrics-host 127.0.0.1 --metrics-port 9393 --served-name muse-glimmer-1.5-30b --log-file 0
-    env:
-      - "QE_LIB=./runtimes/qengine-2.7.0-win-x64/build/qglimmer.dll"
-      - "GLIMMER_SLOTS=8"
-      - "GLIMMER_POOL_GB=7" # About 1.6M tokens of chats on the GPU; leaves about 1 GB free.
-      - "GLIMMER_HOST_GB=9" # RAM for idle chats.
-      - "QE_FETCH_ASSETS=0"
-      - "QE_DIAG_LOG="
-      - "PYTHONUTF8=1"
-    concurrencyLimit: 32
-    proxy: http://127.0.0.1:${PORT}
-    checkEndpoint: /health
-    capabilities:
-      in: [text, image]
-      out: [text]
-      tools: true
-      context: 1048576
-      reasoning: true
-      reasoning_efforts: [low, medium, high, xhigh]
-      disableAuto: true
-    metadata:
-      contextWindow: 1048576
-      kv: "4-bit"
-      speculation: "dflash2"
 routing:
   router:
     use: group
@@ -116,8 +145,9 @@ routing:
           swap: true
           exclusive: true
           members:
+            - "muse-glimmer-1.5-30b"
+            - "muse-glimmer-1.5-30b-uncensored"
             - "qwen4-35b-a3b"
             - "qwen4-35b-a3b-uncensored"
             - "swift-qwen4-35b-a3b"
             - "swift-qwen4-35b-a3b-uncensored"
-            - "muse-glimmer-1.5-30b"

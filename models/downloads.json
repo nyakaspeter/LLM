@@ -38,23 +38,9 @@
     {
       "repository": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
       "revision": "a31d2884817f3a887bf3df014d9ac4106a287b18",
-      "file": "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf",
-      "bytes": 20516282464,
-      "sha256": "40c7bdd2fd62becb73f69e1a2b921892047deff976376091ceba6419f8064e01"
-    },
-    {
-      "repository": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
-      "revision": "a31d2884817f3a887bf3df014d9ac4106a287b18",
-      "file": "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00002-of-00002.gguf",
-      "bytes": 11520258240,
-      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
-    },
-    {
-      "repository": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
-      "revision": "a31d2884817f3a887bf3df014d9ac4106a287b18",
-      "file": "mmproj-Qwen4-35B-A3B-BF16.gguf",
-      "bytes": 902822144,
-      "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+      "file": "lora/Qwen4-35B-A3B-Uncensored-Heretic-v3-LoRA.gguf",
+      "bytes": 199645536,
+      "sha256": "35a5ae686ce240d640224303de36ca54d1343358c65aa39574553d4e518a1c7c"
     },
     {
       "repository": "ukisai/Swift-Qwen4-35B-A3B-GGUF",
@@ -80,23 +66,9 @@
     {
       "repository": "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF",
       "revision": "6e756eda6afacf513878395e435ba72364288f1d",
-      "file": "Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf",
-      "bytes": 20516282464,
-      "sha256": "542f942e81aade39c86a9035063b9e84d1ae06787c54cf3d4f043dd0b62e3f7f"
-    },
-    {
-      "repository": "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF",
-      "revision": "6e756eda6afacf513878395e435ba72364288f1d",
-      "file": "Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf",
-      "bytes": 11520258240,
-      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
-    },
-    {
-      "repository": "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF",
-      "revision": "6e756eda6afacf513878395e435ba72364288f1d",
-      "file": "mmproj-Qwen4-35B-A3B-BF16.gguf",
-      "bytes": 902822144,
-      "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+      "file": "lora/Swift-Qwen4-35B-A3B-Uncensored-Heretic-LoRA.gguf",
+      "bytes": 199645536,
+      "sha256": "4a872e6e23ab106b66c7a6308985fbc2aedad167b46bcc2242fb79ef26a517c7"
     },
     {
       "repository": "RadixArk/Qwen4-35B-A3B-Dflash2",
@@ -230,6 +202,13 @@
       "file": "packed_quant_config.json",
       "bytes": 1503,
       "sha256": "825d068c2cc2506fb5ad0335a963bf6013ee655392c0dea5016e8aa65359714d"
+    },
+    {
+      "repository": "alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction",
+      "revision": "d2a2f6e4244269d284c3bd76bc737a5c5eb0c709",
+      "file": "Muse-Glimmer-1.5-30B-refusal-direction.gguf",
+      "bytes": 1360256,
+      "sha256": "9665431790c4797100c66a4c48a0e548ee8cb06e43db078e3841bfbdd9d165fe"
     }
   ]
 }

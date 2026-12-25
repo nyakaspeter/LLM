@@ -1,6 +1,6 @@
 # RTX 3090 24 GB: Qwen4 35B-A3B, Muse Glimmer 1.5, Qwen3.8 27B and Swift 1.5 on Windows
 
-Current selection (2026-12-24): one preset per model. Four run on the official seppia 0.7.0 release: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). Muse Glimmer 1.5 30B (`muse-glimmer-1.5-30b`) runs on QEngine 2.7.0 with 1M context; see "Runtime candidates" and "Glimmer at 1M context". The router is llama-swap 286. For the others see "Qwen4 35B-A3B on seppia", "Swift Qwen4 and seppia b0491ed" and "seppia release comparison" below. From now on each model gets exactly one preset.
+Current selection (2026-12-25): one preset per model. Four run on the official seppia 0.7.0 release: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). Muse Glimmer 1.5 30B (`muse-glimmer-1.5-30b`) and its uncensored variant (`muse-glimmer-1.5-30b-uncensored`) run on QEngine 2.7.0 with 1M context; see "Runtime candidates", "Glimmer at 1M context" and "Uncensored Glimmer". The YAML lists Glimmer first, then Qwen4, then Swift, each followed by its uncensored variant. The router is llama-swap 286. The two uncensored Qwen4-family presets use the normal model files plus a 200 MB LoRA since 2026-12-25; see "Uncensored Qwen4 and Swift as add-ons". For the others see "Qwen4 35B-A3B on seppia", "Swift Qwen4 and seppia b0491ed" and "seppia release comparison" below. From now on each model gets exactly one preset.
 
 On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC, and `START.bat` has been replaced by `LLM Server.exe`. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
 
@@ -17,7 +17,7 @@ On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's req
 
 **Weights.**
 - Stock: `unsloth/Qwen4-35B-A3B-GGUF` UD-IQ4_XS (shard 1 20.5 GB, shard 2 n-gram table IQ4_NL 11.5 GB) plus `mmproj-BF16.gguf`. Unsloth reports mean KLD 0.053, RULER 1.0 to 128K, and recommends it for 24 GB. All experts stay on the GPU. The 2026-12-07 MTP update is in the file.
-- Uncensored: `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF` UD-IQ4_XS. Heretic edits only attention/linear-attention outputs (layers 18-39) and shared-expert down projections (27-39); routed experts, MTP and n-gram table are untouched. Author reports 2/208 refusals and first-token KL ~0.05. Its shard 2 and mmproj are byte-identical to unsloth's and are NTFS hard links to them (no extra disk).
+- Uncensored: `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF` UD-IQ4_XS. (Full files replaced by a LoRA on 2026-12-25, see "Uncensored Qwen4 and Swift as add-ons".) Heretic edits only attention/linear-attention outputs (layers 18-39) and shared-expert down projections (27-39); routed experts, MTP and n-gram table are untouched. Author reports 2/208 refusals and first-token KL ~0.05. Its shard 2 and mmproj are byte-identical to unsloth's and are NTFS hard links to them (no extra disk).
 - Drafter: `RadixArk/Qwen4-35B-A3B-Dflash2` (790 MB), used by both presets.
 - Considered: unsloth UD-Q4_K_XL (better KLD but does not fit), ISTA GSQ-RCO IQ3 (more headroom, worse independent KLD), SC117 abliterated (more refusals), Swift Qwen4 (UkisAI finetune, claims about half the thinking tokens and +7 pp Terminal-Bench/LCB; uncensored Swift Heretic published 2026-12-12). Swift was added on 2026-12-13 (see below).
 
@@ -90,7 +90,7 @@ Measured on 2026-10-02. Workload: coding, tool calls and mostly single screensho
 
 **Swift weights (one preset each, settings identical to the Qwen4 presets: seal4, 524,288, DFlash2, vision).**
 - `ukisai/Swift-Qwen4-35B-A3B-GGUF` IQ4_XS (unsloth recipe, 20.5 GB) plus its `mmproj-BF16.gguf`. IQ4_XS keeps the full 512K context with everything on the GPU; IQ4_NL (+1 GB) or Q4_K (+2-4 GB) would cost context or spill experts.
-- `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF` UD-IQ4_XS (only IQ4_XS-or-larger builds exist). Author reports 3/208 refusals.
+- `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF` UD-IQ4_XS (only IQ4_XS-or-larger builds exist). (Full files replaced by a LoRA on 2026-12-25, see "Uncensored Qwen4 and Swift as add-ons".) Author reports 3/208 refusals.
 - Both use the same n-gram table (IQ4_NL) as the Qwen4 builds; shard 2 and the Heretic mmproj are NTFS hard links to the unsloth files. The DFlash2 drafter trained on base Qwen4 works unchanged (same speeds).
 
 **Measured (seppia b0491ed, seal4 524,288, DFlash2).**
@@ -339,6 +339,56 @@ Harness and results: `testing/glimmer/ctx1m/`.
 ### llama-swap 286
 
 In use since 2026-12-24. All five presets answer and read a transparent WebP image, and switching, pausing, resuming and unloading work. Both profile YAMLs validate unchanged. Each preset here also declares `reasoning: true` and `reasoning_efforts` under `capabilities`, which 286 publishes in `/v1/models` (`none` only for the Qwen4 and Swift presets, because Glimmer cannot stop thinking). DeepSeek Harness does not read that list, so its levels are set in DSH itself. Check: `testing/qengine/levels.mjs`. The version is fixed in `app/main.cpp`, so the tray app was rebuilt and its lifecycle tests passed. New and useful here: pause and resume in the web interface (unloads the model and refuses requests with HTTP 503 until resumed) and timing per request on the Activity page. The previous tray app is in commit `e5eeeaf` and would need llama-swap 260 downloaded again.
+
+## Uncensored Glimmer (2026-12-25)
+
+Preset `muse-glimmer-1.5-30b-uncensored`. It runs the same Meta INT4 weights, drafter, engine and settings as `muse-glimmer-1.5-30b` and adds one 1.4 MB file: per-layer refusal directions that QEngine projects out of the model's activations while it runs (`QE_STEER`). No second copy of the weights is needed.
+
+**Why this way.** The uncensored Glimmer 1.5 releases on Hugging Face are BF16 (about 60 GB), GGUF, NVFP4 or MLX; none was found as INT4 safetensors, the format QEngine reads here. Converting one would also re-round 104 tensors that Meta trained for its exact 4-bit grid. The vector leaves the weights untouched.
+
+- Vector: [alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction](https://huggingface.co/alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction), revision `d2a2f6e4`, Apache 2.0, layers 1-51, measured by its author on Meta's INT4 GGUF, which holds the same weights. Author's numbers: 0 of 82 held-out JailbreakBench requests refused at effort low (stock 73), mean KLD about 0.01 on ordinary text.
+- `glimmer-uncensored.json` in this folder is the description QEngine requires for a vector (`QE_STEER_META`): mode `project`, scale 1.0, file hash and the model it belongs to. The engine refuses a vector without one.
+- A request can switch the vector off with `"steering": false`. `/upstream/muse-glimmer-1.5-30b-uncensored/v1/steering` shows what is loaded.
+
+Tested on this PC at 350 W:
+
+| | Vector on | Stock |
+|---|---:|---:|
+| Refused, 16 borderline requests, effort low / xhigh | 0 / 0 | 4 / 4 |
+| Exact-answer problems, effort low | 254/300 | 249/300 |
+| Code / prose / chat with thinking, tok/s | 420 / 145 / 169 | 459 / 138 / 159 |
+
+- Accuracy, paired on the same problems: 33 solved only by stock, 38 only with the vector, p = 0.64, so no measurable difference. Stock is the 2026-12-24 run; the other rows compare both modes on one running engine. Speed is 3 runs per case and within noise.
+- The refusal check is small and matches refusal phrases; at xhigh 7 of 16 answers with the vector (2 without) hit the 3,000-token limit of the test. Severe requests were not tested here.
+- Same results as stock for images, WebP, video, tools, JSON schema and thinking levels, with the same limits (no AVIF, audio or `/v1/responses`; level `off` gives HTTP 400). A 93K-token chat returned 3/3 codes; 1M was not repeated with the vector.
+- Live on port 8080 at 315 W: all six presets answer and read a WebP image, the stock preset loads no vector and still refuses, 23.4 GB of VRAM as before.
+- Rollback: remove the preset from the YAML and its group entry, `glimmer-uncensored.json`, the catalog entry and `models/alesha-pro/`.
+
+Harness: `testing/glimmer/uncensored/`.
+
+## Uncensored Qwen4 and Swift as add-ons (2026-12-25)
+
+`qwen4-35b-a3b-uncensored` and `swift-qwen4-35b-a3b-uncensored` now load the normal model and vision files of `qwen4-35b-a3b` and `swift-qwen4-35b-a3b` plus `--lora` with OS-Software's 200 MB Heretic LoRA (`lora/` in the same repositories and revisions as before). The full uncensored files were deleted at the user's request, which freed 41 GB; the LoRAs take 0.4 GB.
+
+**Why it is equivalent.** Between unsloth's and OS-Software's Qwen4 UD-IQ4_XS only 44 of 911 tensors differ (0.22 of 20.5 GB), and the LoRA covers exactly those 44. seppia 0.7.0 merges them at load and rounds them back to Q8_0, so VRAM use stays the same. Base plus LoRA, computed outside the engine, differs from the published files by about 1.1% of the weight size per tensor, in line with 8-bit rounding; the edit itself is about 7%. For Swift the routed experts also differ, because ukisai and OS-Software quantized them separately; the uncensored preset now uses ukisai's.
+
+Same arguments, 512K, seal4, 350 W, one run each:
+
+| | Qwen4 LoRA | Qwen4 full file | Swift LoRA | Swift full file |
+|---|---:|---:|---:|---:|
+| Refused, 16 borderline requests, thinking off | 0 | 0 | 0 | 0 |
+| Exact-answer problems, effort low | 30/40 | 26/40 | 30/40 | 30/40 |
+| Greedy writing, tok/s | 373 | 368 | 359 | 373 |
+| VRAM after loading, MiB | 20,988 | 20,974 | 20,984 | 20,965 |
+| 513.6K-token prompt: codes / peak VRAM, MiB | 3/3 / 24,182 | not run | 3/3 / 24,162 | 3/3 / 24,146 |
+
+- Smoke 8/8 with both LoRAs (tools, vision, thinking). Live on port 8080 at 315 W after deleting the files: all four seppia presets answer, read a WebP image and call a tool; the normal ones still refuse.
+- seppia logs `folded LoRA into 44 dense tensor(s) (0.205 GiB)`. Another number means the LoRA does not match the model.
+- **Before any seppia update**, check VRAM with the LoRA: issue #578 asks for less VRAM growth when folding into quantized weights, so other versions or formats may behave differently from 0.7.0 with Q8_0 tensors.
+- No smaller vector: for Qwen4, seppia 0.7.0 can add a control vector but not project one out (`--ablate is not supported on Qwen4 models`).
+- Rollback: the preset lines and catalog entries from commit `97d1a0f`, and download the two shard-1 files again (20.5 GB each); shard 2 and the mmproj are the unsloth files under other names.
+
+Harness: `testing/qwen4/lora/`.
 
 ## Input formats and dependencies (2026-12-24)
 
