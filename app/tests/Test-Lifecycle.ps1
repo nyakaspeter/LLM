@@ -3,8 +3,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $fixture = Join-Path $root ('profiles\rtx3090-24gb\testing\native-' + [guid]::NewGuid().ToString('N'))
 $profile = Join-Path $fixture 'profiles\test'
-New-Item -ItemType Directory -Path $profile, (Join-Path $fixture 'runtimes\llama-swap-260-windows-amd64') -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $root 'runtimes\llama-swap-260-windows-amd64\llama-swap.exe') -Destination (Join-Path $fixture 'runtimes\llama-swap-260-windows-amd64\llama-swap.exe')
+New-Item -ItemType Directory -Path $profile, (Join-Path $fixture 'runtimes\llama-swap-286-windows-amd64') -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $root 'runtimes\llama-swap-286-windows-amd64\llama-swap.exe') -Destination (Join-Path $fixture 'runtimes\llama-swap-286-windows-amd64\llama-swap.exe')
 Copy-Item -LiteralPath (Join-Path $root 'app\build\mock-backend.exe') -Destination (Join-Path $fixture 'mock-backend.exe')
 Set-Content -LiteralPath (Join-Path $fixture 'profiles\CURRENT') -Value 'test'
 $backend = (Join-Path $fixture 'mock-backend.exe').Replace('\','/')

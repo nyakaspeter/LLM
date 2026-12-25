@@ -1,6 +1,6 @@
 # RTX 3090 24 GB: Qwen4 35B-A3B, Muse Glimmer 1.5, Qwen3.8 27B and Swift 1.5 on Windows
 
-Current selection (2026-12-24): one preset per model. Four run on the official seppia 0.7.0 release: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). Muse Glimmer 1.5 30B (`muse-glimmer-1.5-30b`) runs on glimmer-turbo-win 0.6.0; see "Muse Glimmer 1.5 30B". For the others see "Qwen4 35B-A3B on seppia", "Swift Qwen4 and seppia b0491ed" and "seppia release comparison" below. From now on each model gets exactly one preset.
+Current selection (2026-12-24): one preset per model. Four run on the official seppia 0.7.0 release: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). Muse Glimmer 1.5 30B (`muse-glimmer-1.5-30b`) runs on QEngine 2.7.0 with 1M context; see "Runtime candidates" and "Glimmer at 1M context". The router is llama-swap 286. For the others see "Qwen4 35B-A3B on seppia", "Swift Qwen4 and seppia b0491ed" and "seppia release comparison" below. From now on each model gets exactly one preset.
 
 On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC, and `START.bat` has been replaced by `LLM Server.exe`. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
 
@@ -159,6 +159,8 @@ Harness and raw results: `testing/qwen4/runtime-compare/`.
 
 ## Muse Glimmer 1.5 30B (2026-12-23)
 
+This section describes the first setup on glimmer-turbo-win. QEngine replaced it on 2026-12-24, see "Runtime candidates"; the effort, quality and long-context findings about the model still help.
+
 Goal: best quant, runtime and settings on this PC with vision and at least 512K context; is 1M possible? Qwen4/Swift were not re-tested. Driver 621.40, 350 W limit (the profile's 315 W was not active), desktop holding about 0.8 GiB. All numbers are from this PC unless marked as published.
 
 **Model.** Dense 30B, 52 layers (39 with a 2,048-token sliding window, 13 global), native 1M context, vision, Meta's own DFlash-2 drafter. Sampling per Meta: temperature 1.0, top_p 0.95, top_k 64. Reasoning effort `low`/`medium`/`high`/`xhigh`; the template defaults to `xhigh`.
@@ -251,6 +253,112 @@ Preset `muse-glimmer-1.5-30b`. One slot, KV q4_1 (sliding-window part q8_0), `-u
 **Limits.** Engine 0.6.0 was published on 2026-12-22 by a single author, so expect fast changes. It reserves about 30 GB of Windows commit (9 GB really in RAM); the system-managed page file grew to about 11 GB during the tests. The 315 W profile limit was not tested with this model. Rollback: delete the preset and its group entry.
 
 Harness and raw results: `testing/glimmer/`.
+
+## Runtime candidates (2026-12-24)
+
+Every newer runtime found for the two model families, tested on this PC at the 350 W limit. Harness: `testing/glimmer/`, `testing/qwen4/runtime-compare/`, `testing/deps/`, `testing/qengine/`.
+
+**Result.** QEngine 2.7.0 is clearly better than glimmer-turbo-win 0.6.0 for Muse Glimmer 1.5 and replaced it on 2026-12-24, together with the move from llama-swap 260 to 286. seppia 0.7.0 stays for Qwen4.
+
+### Muse Glimmer 1.5
+
+| | glimmer-turbo-win 0.6.0 (previous) | Glimmer Forge 0.1.1 | QEngine 2.7.0 |
+|---|---:|---:|---:|
+| Code / code with thinking, tok/s | 411 / 175 | 419 / 182 | **451 / 215** |
+| Prose / chat with thinking, tok/s | 124 / 135 | 109 / 124 | **142 / 158** |
+| One tool agent, 14 turns | 21.0 s | 22.7 s | **16.6 s** |
+| Four tool agents, 8 turns each | 51.7 s | 50.2 s | **29.5 s** |
+| Read a 60K-token chat | 27.7 s | 29.6 s | **18.4 s** |
+| Four 60K-token chats continuing at once, two rounds, total tok/s | 135, 182 | 227, 238 | **403, 461** |
+| Grow one chat to 499K tokens, total reading time | 533 s | 508 s | **291 s** |
+| Write at 32K / 125K / 253K / 499K, tok/s | 191 / 177 / 142 / 106 | 164 / 118 / 99 / 65 | **191 / 162 / 180 / 158** |
+| Exact-answer problems, effort low | 258/300 | 249/300 | 249/300 |
+| Coding eval, effort xhigh | 10/10 | not run | 10/10 |
+| RAM in use | 8.9 GB | 0.8 to 4.7 GB | 9 to 12 GB |
+| WebP / MP4 video | through ffmpeg | WebP built in, video silently ignored | built in |
+
+- Speed cases are 1 or 2 runs each at temperature 1, so differences of about 10% are noise. The edit case is left out because reply lengths differed too much.
+- The accuracy gap is not significant: paired on the same problems, 36 solved only by glimmer-turbo-win and 27 only by QEngine, p = 0.31. Forge: 33 and 24, p = 0.29.
+- All three found every hidden code in the depth test. In parallel chats no engine returned another chat's code; misses were refusals caused by the word "secret" in the prompt.
+- **Forge, not selected.** Built from source after reading it. About as fast as glimmer-turbo-win, slower at depth. It drops an image link or video it cannot load without an error, so the model invents an answer; it also ignores a forced `tool_choice`, checks only bracket balance in JSON mode, and cuts replies at 8,192 tokens when the client sends no limit.
+- **QEngine limits.** No Responses API (`/v1/responses` returns 404; glimmer-turbo-win had it), no AVIF, no audio. The author had not run Glimmer on Windows before release. Thinking cannot be turned off: `none` is served as `low`.
+
+### QEngine preset
+
+- Files: `runtimes/qengine-2.7.0-win-x64` (the release zip, sha256 `911bdcc7daee2559cf2f098216cdec4cdcce51d72d1125fd2e9270e5844f20f0`; it includes Python, so nothing is installed), `models/meta-models/Muse-Glimmer-1.5-30B-INT4` (revision `a40eef96`) and `-INT4-assistant` (revision `1966a87a`), 17 GB together. These are the same Meta INT4 weights and DFlash-2 drafter as in the GGUF files used before, in the safetensors format QEngine reads; the vision encoder is inside the main files.
+- `--max-ctx 1048576` and `GLIMMER_POOL_GB=7`, raised from 524288 and 5 later the same day; see "Glimmer at 1M context". By default the engine takes 7.7 GB, leaves only about 0.4 GB of VRAM free and had to give memory back at the start.
+- `GLIMMER_HOST_GB=9` limits the RAM for idle chats (6 before the 1M change). `concurrencyLimit: 32` is needed because llama-swap refuses more than 10 requests at once by default.
+- `--log-file 0` and an empty `QE_DIAG_LOG` stop QEngine's own log files, which contain snippets of chat text. The same diagnostics can still appear in the local llama-swap log.
+- Thinking level `off` (the literal word) gets HTTP 400; use `none`. The Qwen4 presets accept both. In DeepSeek Harness, set levels per model under Settings, Models, Model options, Reasoning levels: low, medium, high, xhigh for Glimmer; low, high, xhigh plus an Off row with API value `none` for the Qwen4 and Swift presets. Qwen4 has no `medium`: seppia builds the same prompt for it as for `high` (checked 2026-12-25 with `seppia warmup --dry-run --effort`), so the presets no longer list it; clients that still send it get `high`.
+- Checked through llama-swap 260 and, after the switch, 286 on port 8080: images in user messages and tool results, video, tools, JSON schema, every thinking level, broken-off requests, an over-long prompt, damaged input, 20 requests at once, switching to Qwen4 and back, unloading. 8 agents at once were tested on the engine directly.
+- The tray applies the 315 W limit to this preset too: it matches `python.exe` only among the programs the router started. The benchmarks above ran at 350 W.
+- Removed with the switch: ffmpeg, `--video-ffmpeg-dir` and the local `mtmd.dll` patch.
+- Deleted on 2026-12-24 at the user's request: glimmer-turbo-win 0.6.0 with its source, the Meta GGUF files, llama-swap 260, Glimmer Forge and the two rejected Qwen4 models. Going back means the preset and catalog entries from commit `e5eeeaf`, downloading the GGUF files again and rebuilding the engine.
+
+### Glimmer at 1M context (2026-12-24)
+
+QEngine reserves one pool of GPU memory for all chats; `--max-ctx` only limits how much of it one chat may use, so 1M costs no extra VRAM. This PC runs no other GPU-heavy program while it serves models, so the pool went from 5 to 7 GB: 1.61M tokens for all chats instead of 1.14M, with about 1 GB of VRAM left. Tested with the production preset through a second llama-swap 286, 350 W.
+
+One growing chat, a hidden code added at every step and all codes asked for each time:
+
+| Prompt tokens | Codes found | Added read time | Writing tok/s |
+|---|---|---|---|
+| 125,116 | 1/1 | 44 s | 174 |
+| 380,712 | 2/2 | 150 s | 157 |
+| 638,854 | 3/3 | 233 s | 132 |
+| 894,752 | 4/4 | 312 s | 115 |
+| 1,029,380 | 5/5 | 197 s | 103 |
+
+- Reading 1.03M tokens from nothing takes 15.6 minutes (31 on glimmer-turbo-win). Follow-ups start in 0.1 s. After four images, four 60K chats and eight tool agents the 1M chat was still there: 5/5 codes, first token after 0.3 s.
+- Beside the 1M chat: images 4/4 (1.6 s for a full-HD table), eight agents 80 turns without a malformed call. In four parallel 60K chats no reply contained another chat's code (24 replies; the 8 misses were refusals).
+- Old and new settings in turn, eight agents, two runs each: 59.3 and 56.6 s against 57.6 and 58.3 s. Single chats: 193 tok/s for both.
+- **Windows memory is the tight resource, not VRAM.** Windows counts the engine's VRAM as committed memory. The system-managed page file grew by itself, the commit limit from 36.8 to 47.9 GB, and the lowest free commit was 0.3 GB. Nothing failed, but this needs the page file to stay system-managed with free space on C:. Lowest free RAM 6.0 GB, while Qwen4 loaded after Glimmer.
+- KV format: 13 global layers in 4 bits with a scale and an offset per 32 values (5 bits per value, 4.5 GB for a full 1M chat). That is the format Meta's model card gives for the INT4 model and the same size as q4_1 before. The last 2,048 tokens of the other 39 layers are INT8, where Meta's card says 16-bit.
+- Live check after the restart (port 8080, 315 W active): 1,048,576 tokens per chat, 1,609,216-token pool, text and image correct, Qwen4 loaded in 17 s and Glimmer again in 28 s, unload gave the memory back and restored 350 W. 836 MiB of VRAM stayed free with the desktop using 0.8-0.9 GB. The 1M chat itself was not repeated at 315 W.
+- A full 1M chat fills about two thirds of the pool; roughly 350-500K tokens of other chats fit beside it, the rest is parked in RAM.
+- Rollback: `--max-ctx 524288`, `GLIMMER_POOL_GB=5`, `GLIMMER_HOST_GB=6` and both context values of the preset back to 524288.
+
+Harness and results: `testing/glimmer/ctx1m/`.
+
+### Qwen4 35B-A3B
+
+| | seppia 0.7.0 (current) | llamAmpere 0.9.3 | QEngine 2.7.0 |
+|---|---:|---:|---:|
+| Model file | UD-IQ4_XS | ATX 4.6 bpw | KF4 DenseINT8 |
+| Code / code with thinking, tok/s | **584 / 315** | 323 / 248 | 481 / 184 |
+| Prose / chat with thinking, tok/s | **257 / 296** | 178 / 206 | 144 / 177 |
+| Four tool agents, 8 turns each, total tok/s | **233** | 63 | 221 |
+| Read a 320K-token prompt | 47.8 s | failed | **46.0 s** |
+| Write 2,000 tokens at 320K, tok/s | **397** | failed | 190 |
+| Return to an earlier 322K chat | **0.5 s** | failed | 45.5 s |
+| Images | yes | yes | only after adding PyTorch |
+
+- llamAmpere: the numbers are with its DFlash2 drafter; its built-in drafter was slower on code. With images on and 32 GB of RAM it stopped at about 197K tokens with `Context size has been exceeded`, although started with 500K. Its 4-bit n-gram table is byte-identical to a llamAmpere header plus the data of unsloth's second shard, so it does not need a separate download.
+- QEngine: only 0.6 GB of Windows commit memory was left while loading. Its published difference from the original model is also larger (KLD 0.072) than llamAmpere's author measured for UD-IQ4_XS (0.022); the two were measured differently.
+
+### llama-swap 286
+
+In use since 2026-12-24. All five presets answer and read a transparent WebP image, and switching, pausing, resuming and unloading work. Both profile YAMLs validate unchanged. Each preset here also declares `reasoning: true` and `reasoning_efforts` under `capabilities`, which 286 publishes in `/v1/models` (`none` only for the Qwen4 and Swift presets, because Glimmer cannot stop thinking). DeepSeek Harness does not read that list, so its levels are set in DSH itself. Check: `testing/qengine/levels.mjs`. The version is fixed in `app/main.cpp`, so the tray app was rebuilt and its lifecycle tests passed. New and useful here: pause and resume in the web interface (unloads the model and refuses requests with HTTP 503 until resumed) and timing per request on the Activity page. The previous tray app is in commit `e5eeeaf` and would need llama-swap 260 downloaded again.
+
+## Input formats and dependencies (2026-12-24)
+
+DeepSeek Harness 0.3.0-rc.5 on another PC failed on Glimmer with `400 Failed to load image or audio file`. It sends images with transparency as WebP when it shrinks or recompresses them, and glimmer-turbo-win reads WebP only through ffmpeg, which was not installed. ffmpeg fixed it at first; QEngine, which replaced that engine the same day, reads WebP by itself. General dependency list: README.md, "Runtime dependencies".
+
+Tested through llama-swap on port 8080, reading a number from the picture:
+
+| Input | muse-glimmer-1.5-30b (QEngine 2.7.0) | qwen4-35b-a3b (seppia 0.7.0) |
+|---|---|---|
+| PNG, JPEG, GIF, BMP | yes | yes |
+| WebP: opaque, transparent, lossless, animated | yes | yes |
+| WebP through `/v1/messages` | yes | yes |
+| Responses API (`/v1/responses`) | no | yes |
+| AVIF | no | no |
+| `https` image link | yes | no, added in 0.8.0 |
+| Video (MP4) | yes; AV1 needs ffmpeg | no |
+| Audio (WAV) | no, not in the model | no |
+| Tool call, JSON-schema answer | yes | yes |
+
+DeepSeek Harness accepts only PNG, JPEG, WebP and GIF and sends them inside the request, so the format gaps do not affect it. Its route must use the Chat Completions or Anthropic protocol for Glimmer, not Responses. Test script: `testing/deps/deps.mjs`. The other three seppia presets were checked with two transparent WebP images each (800x420 and full HD).
 
 ## Machine and artifacts
 

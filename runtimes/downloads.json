@@ -9,11 +9,11 @@
     },
     {
       "name": "llama-swap",
-      "version": "260",
-      "directory": "llama-swap-260-windows-amd64",
+      "version": "286",
+      "directory": "llama-swap-286-windows-amd64",
       "executable": "llama-swap.exe",
-      "url": "https://github.com/mostlygeek/llama-swap/releases/download/v260/llama-swap_260_windows_amd64.zip",
-      "sha256": "2a4dfa662eddf88d4ebf3a05cb842a06e313a60f7f8c1642e155448fcab7c480"
+      "url": "https://github.com/mostlygeek/llama-swap/releases/download/v286/llama-swap_286_windows_amd64.zip",
+      "sha256": "4469a943c570b8de73fc86611ebcc631a93cf38f4d7da9bf5d51964e0f8c0b11"
     },
     {
       "name": "seppia",
@@ -24,12 +24,12 @@
       "sha256": "97a28fb28d96733ba9d960a4210e58d3d3d2e48f79b1a1725af455deb3ef68d1"
     },
     {
-      "name": "glimmer-turbo-win",
-      "version": "0.6.0 (9c41c8a8655bf70f9baf0398b365d8669a935a53, built locally: scripts/build.ps1 -Arch 86, CUDA 13.5, MSVC 19.52)",
-      "url": "https://github.com/ApatheticMioz/glimmer-turbo-win/tree/v0.6.0",
-      "directory": "glimmer-turbo-win-0.6.0-windows-cu135",
-      "executable": "bin/llama-server.exe",
-      "sha256": "01d6a10b4849edec78f82f1945142618a6af70d1ae7b7023c9f39cfc6378cf35"
+      "name": "qengine",
+      "version": "2.7.0",
+      "url": "https://github.com/bpx03/QEngine/releases/download/v2.7.0/QEngine-2.7.0-win-x64.zip",
+      "directory": "qengine-2.7.0-win-x64",
+      "executable": "python/python.exe",
+      "sha256": "911bdcc7daee2559cf2f098216cdec4cdcce51d72d1125fd2e9270e5844f20f0"
     }
   ]
 }

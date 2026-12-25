@@ -10,7 +10,7 @@ Clone the repo, open it with the assistant, and use this prompt:
 
 Inspect hardware and workload before downloading. Research current primary model cards, quality evaluations, backend compatibility and comparable hardware reports. Choose models for task quality, latency, context and memory headroom; do not assume another machine's models, runtime, weight quantization, context size or KV precision suit this PC. Verify requested tools, vision and reasoning.
 
-Download and verify only the selected artifacts; preserve original filenames and record model revisions/hashes in models/downloads.json and runtime versions/URLs/hashes in runtimes/downloads.json. Use resumable downloads. Keep existing verified weights until replacements pass verification. Model weights and runtime binaries live under the shared root models/ and runtimes/ folders, so multiple profiles can reuse identical artifacts. Keep different runtime versions in distinct directories. The shared launcher uses llama-swap v260 at `runtimes/llama-swap-260-windows-amd64/llama-swap.exe`; its path is defined in `app/main.cpp`.
+Download and verify only the selected artifacts; preserve original filenames and record model revisions/hashes in models/downloads.json and runtime versions/URLs/hashes in runtimes/downloads.json. Use resumable downloads. Keep existing verified weights until replacements pass verification. Model weights and runtime binaries live under the shared root models/ and runtimes/ folders, so multiple profiles can reuse identical artifacts. Keep different runtime versions in distinct directories. The shared launcher uses llama-swap v286 at `runtimes/llama-swap-286-windows-amd64/llama-swap.exe`; its path is defined in `app/main.cpp`, so every PC needs that version in `runtimes/` after pulling a new `LLM Server.exe`.
 
 The tracked manifests in `models/downloads.json` and `runtimes/downloads.json` describe available artifacts, including llama-swap. Keep these JSON catalogs minimal: model source, revision, original filename, size and hash (the local folder is derived from the source); runtime name/version, download URL, directory, executable and hash. Do not add selection status, preset lists, redundant local paths, tuning results or commentary. Presets belong in the profile YAML and findings in its documentation. Download only artifacts selected for this PC. Binary contents remain ignored by Git; manifests are shared so multiple profiles can reuse the same downloads.
 
@@ -29,6 +29,21 @@ The root contains generic docs, launcher scripts and shared artifact folders. Ke
 A profile can contain multiple model presets in its llama-swap.yaml. See that profile's OPTIMIZATION.md for preset names, measured limits, tuning results and usage.
 
 YAML commands run from the repository root, so use paths such as `./models/<owner>/<repository>/<original-filename>` and `./runtimes/<runtime-version>/<executable>`; request logs belong under `./profiles/<profile-name>/logs/`. Each model can use a different compatible backend; confirm API endpoints, health checks and shutdown behavior. llama-swap is the common routing layer.
+
+## Runtime dependencies
+
+Everything a runtime needs besides its own files. Downloadable helpers go in `runtimes/` like the engines and are listed in `runtimes/downloads.json`; presets point to them by path, so nothing has to be on PATH.
+
+| Runtime | Needed from Windows | Separate helper | Cannot do |
+|---|---|---|---|
+| QEngine 2.7.0 | NVIDIA driver with CUDA 13.1 or newer; Visual C++ x64 Redistributable (`MSVCP140.dll` is not in the zip) | none; Python, WebP and video support are included. Only AV1 video needs ffmpeg | AVIF, audio, `/v1/responses` |
+| seppia 0.7.0 | NVIDIA driver with CUDA 13; Visual C++ x64 Redistributable | none; WebP and JSON-schema support are built in | `https` image links (added in 0.8.0); see the profile notes for formats |
+| ninfer-windows 0.9.1 | NVIDIA driver | none; its README says the zip includes FFmpeg, libcurl, zlib and the Visual C++ runtime | not tested here |
+| llama-swap, `LLM Server.exe` | `nvidia-smi` (comes with the driver) for the GPU power limit | none | |
+
+On a new PC, install the Visual C++ runtime with `winget install Microsoft.VCRedist.2015+.x64`.
+
+An image a runtime cannot read stays in the chat history, so every later turn of that chat fails too. Clients can convert images to WebP on their own (DeepSeek Harness does this for images with transparency), so test formats, not only PNG.
 
 ## Start and stop
 

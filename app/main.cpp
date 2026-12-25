@@ -95,7 +95,7 @@ struct Config {
         name.erase(name.find_last_not_of(" \r\n\t")+1);
         if(!std::regex_match(name,std::regex("[A-Za-z0-9_-]+"))) throw std::runtime_error("Invalid selected profile");
         profile=root/L"profiles"/wide(name); logs=profile/L"logs";
-        router=root/L"runtimes/llama-swap-260-windows-amd64/llama-swap.exe";
+        router=root/L"runtimes/llama-swap-286-windows-amd64/llama-swap.exe";
         yaml=profile/L"llama-swap.yaml"; pid=logs/L"router.pid";
         if(!fs::exists(router)||!fs::exists(yaml)) throw std::runtime_error("Selected router or configuration is missing");
         std::string source=readText(yaml);
