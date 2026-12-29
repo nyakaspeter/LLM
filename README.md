@@ -1,6 +1,6 @@
 # Local LLM server
 
-Shared Windows launcher and llama-swap router, with model selection, inference backends and tuning chosen separately for each PC.
+This Windows launcher and llama-swap setup is designed for **single-GPU inference**. The launcher selects a profile using NVIDIA GPU 0. Each profile runs inference on one card, even when the PC has multiple GPUs.
 
 ## Set up another PC
 
@@ -10,21 +10,24 @@ Clone the repo, open it with the assistant, and use this prompt:
 
 Inspect hardware and workload before downloading. Research current primary model cards, quality evaluations, backend compatibility and comparable hardware reports. Choose models for task quality, latency, context and memory headroom; do not assume another machine's models, runtime, weight quantization, context size or KV precision suit this PC. Verify requested tools, vision and reasoning.
 
-Download and verify only the selected artifacts; preserve original filenames and record model revisions/hashes in models/downloads.json and runtime versions/URLs/hashes in runtimes/downloads.json. Use resumable downloads. Keep existing verified weights until replacements pass verification. Model weights and runtime binaries live under the shared root models/ and runtimes/ folders, so multiple profiles can reuse identical artifacts. Keep different runtime versions in distinct directories. The shared launcher uses llama-swap v286 at `runtimes/llama-swap-286-windows-amd64/llama-swap.exe`; its path is defined in `app/main.cpp`, so every PC needs that version in `runtimes/` after pulling a new `LLM Server.exe`.
+Download and verify only the selected artifacts; preserve original filenames and record model revisions/hashes in models/models.json and runtime versions/URLs/hashes in runtimes/runtimes.json. Use resumable downloads. Keep existing verified weights until replacements pass verification. Model weights and runtime binaries live under the shared root models/ and runtimes/ folders, so multiple profiles can reuse identical artifacts. Keep different runtime versions in distinct directories. The shared launcher uses llama-swap v286 at `runtimes/llama-swap-286-windows-amd64/llama-swap.exe`; its path is defined in `app/main.cpp`, so every PC needs that version in `runtimes/` after pulling a new `LLM Server.exe`.
 
-The tracked manifests in `models/downloads.json` and `runtimes/downloads.json` describe available artifacts, including llama-swap. Keep these JSON catalogs minimal: model source, revision, original filename, size and hash (the local folder is derived from the source); runtime name/version, download URL, directory, executable and hash. Do not add selection status, preset lists, redundant local paths, tuning results or commentary. Presets belong in the profile YAML and findings in its documentation. Download only artifacts selected for this PC. Binary contents remain ignored by Git; manifests are shared so multiple profiles can reuse the same downloads.
+The tracked manifests in `models/models.json` and `runtimes/runtimes.json` describe available artifacts, including llama-swap. Keep these JSON catalogs minimal: model source, revision, original filename, size and hash (the local folder is derived from the source); runtime name/version, download URL, directory, executable and hash. Do not add selection status, preset lists, redundant local paths, tuning results or commentary. Presets belong in the profile YAML and findings in its documentation. Download only artifacts selected for this PC. Binary contents remain ignored by Git; manifests are shared so multiple profiles can reuse the same downloads.
 
 ## Files and profiles
 
-The root contains generic docs, launcher scripts and shared artifact folders. Keep each model in `models/<owner>/<repository>/`, mirroring its `repository` entry in `models/downloads.json`, with the weights and supporting license/metadata files under their original upstream filenames. Two models may therefore share a filename. Keep runtime versions in separate `runtimes/` directories. Binaries are ignored by Git; `downloads.json` manifests track revisions and hashes. Machine-specific configuration and findings belong under `profiles/<pc-or-hardware>/`:
+The root contains generic docs, launcher scripts and shared artifact folders. Keep each model in `models/<owner>/<repository>/`, mirroring its `repository` entry in `models/models.json`, with the weights and supporting license/metadata files under their original upstream filenames. Two models may therefore share a filename. Keep runtime versions in separate `runtimes/` directories. Binaries are ignored by Git; the model and runtime catalogs track revisions and hashes. Machine-specific configuration and findings belong under `profiles/<pc-or-hardware>/`:
 
 - `llama-swap.yaml`: the model/backend configurations for this profile, tracked so settings can be synced between PCs. Review profile changes before committing or pulling.
 - `OPTIMIZATION.md`: hardware/model-specific tuning methodology and assumptions. The general reference procedure lives in `docs/OPTIMIZATION.md`.
-- `power-limit.json`: tracked power settings for the profile's GPU model: `gpu_name` and the tested `watts`. Add `"enabled": false` to turn the limit off without losing the wattage. The launcher applies the limit when an installed GPU's full name matches `gpu_name`, so every PC with that model can share the profile. Without a match, or if the card does not support that wattage, the server starts without a limit and logs the reason in `logs/native-tray.log`. Query the name with `nvidia-smi --query-gpu=name --format=csv,noheader`. Cards of the same model can have different default limits, so check the wattage on each PC.
 - `testing/`: ignored per-PC test scripts, fixtures, results and experiment backups. Fresh clones create their own tests.
 - `logs/`: ignored server logs, dated findings and configuration backups. Keep private prompts and raw request logs here, outside Git.
 
-`profiles/CURRENT` is the machine-local selector: it selects a profile and is ignored by Git. Select a profile using `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Select-Profile.ps1 -Profile <profile-name>`. Selection writes only this pointer; it does not copy or overwrite model settings. Other hardware profiles are references, not automatic choices for this PC.
+The launcher reads [profiles/profiles.json](profiles/profiles.json) on each start. It compares the full name of NVIDIA GPU 0 with each `gpu_name`, ignoring case. Check the name with `nvidia-smi -i 0 --query-gpu=name --format=csv,noheader`. If detection fails or there is no unique match, the launcher shows an error and exits before starting the router or the power helper.
+
+Each profile ID is a folder name. The tray shows `display_name` when supplied and otherwise shows the ID. The `config` path points to a YAML file inside that folder, relative to `profiles/`. Omit `power_limit_watts` to leave the card at its existing limit. Check supported power limits on each PC. The catalog is shared across machines and stores no active selection.
+
+To override detection, run `& '.\LLM Server.exe' --profile rtx5090-32gb` in PowerShell from the repository root. This selects the configuration only. It does not remap devices. Choose a profile compatible with the PC. The tray menu shows the selected profile.
 
 A profile can contain multiple model presets in its llama-swap.yaml. See that profile's OPTIMIZATION.md for preset names, measured limits, tuning results and usage.
 
@@ -32,7 +35,7 @@ YAML commands run from the repository root, so use paths such as `./models/<owne
 
 ## Runtime dependencies
 
-Everything a runtime needs besides its own files. Downloadable helpers go in `runtimes/` like the engines and are listed in `runtimes/downloads.json`; presets point to them by path, so nothing has to be on PATH.
+Everything a runtime needs besides its own files. Downloadable helpers go in `runtimes/` like the engines and are listed in `runtimes/runtimes.json`; presets point to them by path, so nothing has to be on PATH.
 
 | Runtime | Needed from Windows | Separate helper | Cannot do |
 |---|---|---|---|
@@ -51,16 +54,16 @@ Double-click `LLM Server.exe` to start the native tray app and server without a 
 
 The **Start with Windows** menu toggle creates/removes an `LLM Server` shortcut in your user Startup folder, pointing directly to the native executable. It is off by default and starts the tray and server when you sign in. Existing script startup entries for this repository are migrated when present. GPU power management still requests elevation once per server session. **Exit** waits for server shutdown and power restoration. If a server is already running from another launcher, the tray monitors it; that server stays under its original launcher's control.
 
-The neural knot tray icon is teal when the server responds with no model loaded, amber when a model is loaded, muted teal while starting/stopping or temporarily unreachable, and red when the launcher is no longer running and the API cannot be reached. Artwork lives under `app/assets/tray/`; `scripts/Build-TrayIcons.ps1` rebuilds the multi-resolution Windows icons from the source PNGs.
+The tray icon is teal when the server is ready with no model loaded and steady amber when a loaded model is idle. Light travels along the amber knot while llama-swap is handling a request, from prompt processing through the last streamed token. Muted teal indicates a transition or temporary connection loss. Red indicates a launcher error. Artwork lives under `app/assets/tray/`; `scripts/Build-TrayIcons.ps1` rebuilds the multi-resolution Windows icons from the source PNGs.
 
 The native tray executable manages the server directly and runs an elevated copy of itself for GPU power control. A configured model backend may still use its existing PowerShell wrapper while loaded. API: http://127.0.0.1:8080/v1; interface: http://127.0.0.1:8080/ui/. Only one model is loaded at a time in the reference profile. Clients execute tool calls.
 
 All profiles set `globalTTL: 3600` in their `llama-swap.yaml`: models automatically unload after one hour idle, freeing their VRAM and process memory. llama-swap stays running and reloads the requested model on the next request, which incurs a loading delay and starts with an empty inference cache. Energy savings depend on GPU/driver idle behavior. Set `globalTTL: 0` to disable idle unloading, or use a model's `ttl` setting to override the profile default.
 
-Starting the launcher leaves the GPU power limit unchanged. The hidden elevated helper applies the configured limit within about half a second of a configured model backend process starting and restores the previous limit when the last model process exits, including after the one-hour idle timeout. It reapplies the limit on the next load; elevation is requested once per server session. Choose **Exit** in the tray menu to stop the server and restore configured GPU power limits. The hidden elevated helper also attempts power restoration after owner exit. Restoration requires the helper to remain alive. No power limit is applied if the selected profile has no `power-limit.json`, or if it is disabled or does not match the GPU.
+Starting the launcher leaves the GPU power limit unchanged. The hidden elevated helper applies the configured limit within about half a second of a configured model backend process starting and restores the previous limit when the last model process exits, including after the one-hour idle timeout. It reapplies the limit on the next load; elevation is requested once per server session. Choose **Exit** in the tray menu to stop the server and restore configured GPU power limits. The hidden elevated helper also attempts power restoration after owner exit. Restoration requires the helper to remain alive. No power limit is applied if the selected profile omits `power_limit_watts`, the configured GPU is absent, or the requested wattage is unsupported.
 
 ## Optimize and sync
 
 Read docs/OPTIMIZATION.md. Benchmark one model at a time; create or adapt local harnesses. Validate runtime flags and YAML, test production routes and required features, near-limit retrieval, sustained generation after long prompts, and model switching. Record repeated-run spread, quality checks, failures, selected arguments and rollback paths under the PC profile. A short retrieval answer is not proof of full-context decode performance. Preserve existing IDs when retaining models; name replacements accurately. Do not alter another PC's active setup.
 
-Leave reusable profiles and shared improvements as local changes for review. Do not commit or push automatically; do either only when explicitly requested by the user. Models, backend installations, testing and logs remain local; profile power-limit.json files are tracked. Runtime/model license terms still apply to downloads and redistribution.
+Leave reusable profiles and shared improvements as local changes for review. Do not commit or push automatically; do either only when explicitly requested by the user. Models, backend installations, testing and logs remain local; `profiles/profiles.json` is tracked. Runtime/model license terms still apply to downloads and redistribution.

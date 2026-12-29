@@ -84,38 +84,6 @@ std::wstring rootKey(const fs::path& root) {
     std::wostringstream out; out<<std::hex<<h; return out.str();
 }
 
-struct Config {
-    fs::path root,profile,logs,router,yaml,pid;
-    std::string gpuName;
-    bool power=false;
-    unsigned watts=0;
-    std::set<std::wstring> engines;
-    explicit Config(fs::path base) : root(fs::absolute(base).lexically_normal()) {
-        std::string name=readText(root/L"profiles/CURRENT");
-        name.erase(name.find_last_not_of(" \r\n\t")+1);
-        if(!std::regex_match(name,std::regex("[A-Za-z0-9_-]+"))) throw std::runtime_error("Invalid selected profile");
-        profile=root/L"profiles"/wide(name); logs=profile/L"logs";
-        router=root/L"runtimes/llama-swap-286-windows-amd64/llama-swap.exe";
-        yaml=profile/L"llama-swap.yaml"; pid=logs/L"router.pid";
-        if(!fs::exists(router)||!fs::exists(yaml)) throw std::runtime_error("Selected router or configuration is missing");
-        std::string source=readText(yaml);
-        std::regex pattern(R"rx((?:^|\n)[ \t]+(?:cmd:[ \t]*)?["']?([^\s"']+\.exe)(?=["'\s]|$))rx",std::regex::icase);
-        for(auto i=std::sregex_iterator(source.begin(),source.end(),pattern);i!=std::sregex_iterator();++i) {
-            std::wstring path=wide((*i)[1]); std::replace(path.begin(),path.end(),L'/',L'\\');
-            engines.insert(lower(fs::path(path).filename().wstring()));
-        }
-        fs::path powerFile=profile/L"power-limit.json";
-        if(fs::exists(powerFile)) {
-            json p=json::parse(readText(powerFile)); power=p.value("enabled",true); gpuName=p.value("gpu_name","");
-            double w=p.value("watts",0.0);
-            if(power && (gpuName.empty() || w<=0 || w>10000 || engines.empty()))
-                throw std::runtime_error("Invalid profile power settings; power-limit.json needs gpu_name and watts");
-            watts=(unsigned)std::lround(w*1000);
-        }
-        fs::create_directories(logs);
-    }
-};
-
 struct GpuSmi {
     std::string id;
 
@@ -194,6 +162,62 @@ struct GpuSmi {
         return !run(L"-pl " + watts).empty() && std::abs((int)limit() - (int)milliwatts) <= 1000;
     }
 };
+
+struct Config {
+    fs::path root,profile,logs,router,yaml,pid;
+    std::string gpuName,name,displayName;
+    bool power=false,manual=false;
+    unsigned watts=0;
+    std::set<std::wstring> engines;
+
+    Config(fs::path base,const std::string& requested) :
+        root(fs::absolute(base).lexically_normal()),name(requested),manual(!requested.empty()) {
+        const auto catalog=json::parse(readText(root/L"profiles/profiles.json"));
+        const auto& profiles=catalog.at("profiles");
+        if(!profiles.is_object()) throw std::runtime_error("Expected a profiles object in profiles/profiles.json");
+        if(!manual) {
+            // The supplied backends target device 0, not an arbitrary matching secondary GPU.
+            auto gpu=GpuSmi{"0"}.run(L"--query-gpu=name --format=csv,noheader");
+            gpu.erase(gpu.find_last_not_of(" \r\n\t")+1);
+            if(gpu.empty()) throw std::runtime_error("Cannot detect NVIDIA GPU 0. Check nvidia-smi or start with --profile <id>.");
+            for(const auto& [id,item]:profiles.items()) {
+                if(lower(wide(item.value("gpu_name","")))!=lower(wide(gpu))) continue;
+                if(!name.empty()) throw std::runtime_error("Multiple profiles match "+gpu+". Start with --profile <id>.");
+                name=id;
+            }
+            if(name.empty()) throw std::runtime_error("No profile found for "+gpu+". Add one to profiles/profiles.json.");
+        }
+        if(!profiles.contains(name)||!std::regex_match(name,std::regex("[A-Za-z0-9_-]+")))
+            throw std::runtime_error("Unknown or invalid profile in profiles/profiles.json: "+name);
+        const auto& entry=profiles.at(name);
+        displayName=entry.value("display_name",name);
+        if(displayName.find_first_not_of(" \t\r\n")==std::string::npos) displayName=name;
+        gpuName=entry.at("gpu_name").get<std::string>();
+        const fs::path config=wide(entry.at("config").get<std::string>());
+        if(gpuName.empty()||config.parent_path()!=fs::path(wide(name))||config.has_root_path()||
+           (config.extension()!=L".yaml" && config.extension()!=L".yml"))
+            throw std::runtime_error("Expected gpu_name and config path "+name+"/<file>.yaml in profiles/profiles.json");
+        profile=root/L"profiles"/wide(name); logs=profile/L"logs";
+        router=root/L"runtimes/llama-swap-286-windows-amd64/llama-swap.exe";
+        yaml=root/L"profiles"/config; pid=logs/L"router.pid";
+        if(!fs::is_regular_file(router)||!fs::is_regular_file(yaml)) throw std::runtime_error("Selected router or configuration is missing");
+        std::string source=readText(yaml);
+        std::regex pattern(R"rx((?:^|\n)[ \t]+(?:cmd:[ \t]*)?["']?([^\s"']+\.exe)(?=["'\s]|$))rx",std::regex::icase);
+        for(auto i=std::sregex_iterator(source.begin(),source.end(),pattern);i!=std::sregex_iterator();++i) {
+            std::wstring path=wide((*i)[1]); std::replace(path.begin(),path.end(),L'/',L'\\');
+            engines.insert(lower(fs::path(path).filename().wstring()));
+        }
+        if(entry.contains("power_limit_watts")) {
+            double w=entry.at("power_limit_watts").get<double>();
+            if(w<=0 || w>10000 || engines.empty())
+                throw std::runtime_error("Invalid power_limit_watts or missing backend for "+name);
+            power=true;
+            watts=(unsigned)std::lround(w*1000);
+        }
+        fs::create_directories(logs);
+    }
+};
+
 // The helper is a second invocation of this executable, elevated only for power writes.
 // Shared state contains no command strings or file paths to execute.
 // state: 1 ready, 2 limit applied, 3 stopped, 4 failed, 5 skipped (no matching GPU), 6 skipped (limit out of range).
@@ -344,26 +368,39 @@ bool portFree(unsigned port) {
     if(s!=INVALID_SOCKET) closesocket(s); WSACleanup(); return free;
 }
 
+#include "activity-feed.h"
+#include "tray-pulse.h"
 constexpr UINT TrayMessage=WM_APP+1,UpdateMessage=WM_APP+2,FinishedMessage=WM_APP+3,ErrorMessage=WM_APP+4;
 constexpr UINT OpenCommand=10,StartupCommand=11,UnloadCommand=12,ExitCommand=13;
 struct View { bool healthy=false,unloading=false,stopping=false; unsigned limit=0; int color=103; std::string model="not loaded",error; };
 struct App {
     Config cfg; unsigned port; bool monitor=false;
     HWND window=nullptr; NOTIFYICONDATAW notify{}; HICON icons[4]{};
+    TrayPulse pulse;
+    ActivityFeed activity;
+    std::thread listener;
+    bool animationReady=false,animating=false;
+    ULONGLONG animationStart=0;
     Handle stopEvent{CreateEventW(nullptr,TRUE,FALSE,nullptr)};
     std::thread worker; std::mutex mutex; View view;
     std::atomic<bool> unload{false};
     fs::path startup; UINT taskbarCreated=0;
-    explicit App(fs::path root,unsigned p,bool m):cfg(root),port(p),monitor(m) {
+    App(fs::path root,unsigned p,bool m,const std::string& requested):cfg(root,requested),port(p),monitor(m) {
         PWSTR folder=nullptr; if(FAILED(SHGetKnownFolderPath(FOLDERID_Startup,0,nullptr,&folder))) throw std::runtime_error("Cannot find Windows Startup folder");
         startup=fs::path(folder)/L"LLM Server.lnk"; CoTaskMemFree(folder);
     }
     bool stopping() { return WaitForSingleObject(stopEvent,0)==WAIT_OBJECT_0; }
     View snapshot() { std::lock_guard<std::mutex> lock(mutex); return view; }
+    bool processing(const View& s) const {
+        return activity.busy && s.healthy && !s.stopping && !s.unloading && s.color!=104;
+    }
     void publish(const View& next) {
         { std::lock_guard<std::mutex> lock(mutex); view=next; }
         PostMessageW(window,UpdateMessage,0,0);
         json report={{"healthy",next.healthy},{"model",next.model},{"power_limit_watts",next.limit/1000.0},{"icon",next.color==101?"ready":next.color==102?"loaded":next.color==103?"transition":"error"},{"error",next.error}};
+        report["profile"]=cfg.name;
+        report["processing"]=processing(next);
+        report["profile_display_name"]=cfg.displayName;
         auto text=report.dump(2); static thread_local std::string previous;
         if(text!=previous) { try { writeText(cfg.logs/L"native-tray-status.json",text); } catch(...) {} previous=text; }
     }
@@ -373,7 +410,9 @@ struct App {
         IShellLinkW* link=nullptr;
         if(FAILED(CoCreateInstance(CLSID_ShellLink,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&link)))) throw std::runtime_error("Cannot create startup shortcut");
         auto executable=exePath().wstring(); link->SetPath(executable.c_str()); link->SetWorkingDirectory(cfg.root.c_str()); link->SetDescription(L"LLM Server"); link->SetIconLocation(executable.c_str(),0); link->SetShowCmd(SW_HIDE);
-        auto arguments=L"--root "+quote(cfg.root.wstring()); link->SetArguments(arguments.c_str());
+        auto arguments=L"--root "+quote(cfg.root.wstring());
+        if(cfg.manual) arguments+=L" --profile "+wide(cfg.name);
+        link->SetArguments(arguments.c_str());
         IPersistFile* file=nullptr; HRESULT hr=link->QueryInterface(IID_PPV_ARGS(&file));
         if(SUCCEEDED(hr)) { hr=file->Save(startup.c_str(),TRUE); file->Release(); } link->Release();
         if(FAILED(hr)) throw std::runtime_error("Cannot save startup shortcut");
@@ -393,14 +432,26 @@ struct App {
             if(ours) { auto old=entry.path(); setStartup(true); if(old!=startup) fs::remove(old); }
         }
     }
+    HICON currentFrame() const {
+        return pulse.frames[((GetTickCount64()-animationStart)/TrayPulse::intervalMs)%TrayPulse::count];
+    }
     void updateIcon(bool add=false) {
         auto s=snapshot(); std::wstring model=wide(s.model);
+        bool active=processing(s);
+        if(active && animationReady && !animating) {
+            animationStart=GetTickCount64();
+            animating=SetTimer(window,1,TrayPulse::intervalMs,nullptr)!=0;
+        } else if(!active && animating) {
+            KillTimer(window,1); animating=false;
+        }
         auto power=L"GPU power limit: "+(s.limit?std::to_wstring(s.limit/1000)+L" W":L"unavailable");
-        size_t budget=127-(std::wstring(L"LLM Server\nModel: \n").size()+power.size());
+        std::wstring title=active?L"LLM Server - Processing":L"LLM Server";
+        size_t budget=127-(title.size()+std::wstring(L"\nModel: \n").size()+power.size());
         if(model.size()>budget) model=model.substr(0,budget-3)+L"...";
-        auto text=L"LLM Server\nModel: "+model+L"\n"+power;
+        auto text=title+L"\nModel: "+model+L"\n"+power;
         if(add&&s.model=="not loaded"&&!s.healthy) text=L"LLM Server";
-        notify.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP|NIF_SHOWTIP; notify.hIcon=icons[s.color-101];
+        notify.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP|NIF_SHOWTIP;
+        notify.hIcon=animating?currentFrame():icons[s.color-101];
         wcsncpy_s(notify.szTip,text.c_str(),_TRUNCATE);
         Shell_NotifyIconW(add?NIM_ADD:NIM_MODIFY,&notify);
         if(add) { notify.uVersion=NOTIFYICON_VERSION_4; Shell_NotifyIconW(NIM_SETVERSION,&notify); }
@@ -408,6 +459,10 @@ struct App {
     void menu() {
         auto s=snapshot(); HMENU menu=CreatePopupMenu();
         auto model=L"Model: "+wide(s.model); auto power=L"GPU power limit: "+(s.limit?std::to_wstring(s.limit/1000)+L" W":L"unavailable");
+        auto profileLabel=L"Profile: "+wide(cfg.displayName);
+        // Win32 treats a single ampersand as a menu accelerator.
+        for(size_t i=0;(i=profileLabel.find(L'&',i))!=std::wstring::npos;i+=2) profileLabel.insert(i,1,L'&');
+        AppendMenuW(menu,MF_STRING|MF_GRAYED,0,profileLabel.c_str());
         AppendMenuW(menu,MF_STRING|MF_GRAYED,0,model.c_str()); AppendMenuW(menu,MF_STRING|MF_GRAYED,0,power.c_str());
         AppendMenuW(menu,MF_SEPARATOR,0,nullptr); AppendMenuW(menu,MF_STRING,OpenCommand,L"Open web interface");
         AppendMenuW(menu,MF_STRING|(fs::exists(startup)?MF_CHECKED:0),StartupCommand,L"Start with Windows");
@@ -509,6 +564,13 @@ struct App {
                 return 0;
             case WM_COMMAND: self->command(LOWORD(wp)); return 0;
             case UpdateMessage: self->updateIcon(); return 0;
+            case WM_TIMER:
+                if(wp==1 && self->animating) {
+                    self->notify.uFlags=NIF_ICON;
+                    self->notify.hIcon=self->currentFrame();
+                    Shell_NotifyIconW(NIM_MODIFY,&self->notify);
+                }
+                return 0;
             case ErrorMessage: {
                 auto s=self->snapshot(); self->notify.uFlags=NIF_INFO;
                 wcsncpy_s(self->notify.szInfoTitle,L"LLM Server",_TRUNCATE); wcsncpy_s(self->notify.szInfo,wide(s.error).c_str(),_TRUNCATE);
@@ -518,14 +580,24 @@ struct App {
             case WM_QUERYENDSESSION: SetEvent(self->stopEvent); return TRUE;
             case WM_ENDSESSION: if(wp) { SetEvent(self->stopEvent); if(self->worker.joinable()) self->worker.join(); } return 0;
             case FinishedMessage: DestroyWindow(w); return 0;
-            case WM_DESTROY: Shell_NotifyIconW(NIM_DELETE,&self->notify); PostQuitMessage(0); return 0;
+            case WM_DESTROY: KillTimer(w,1); Shell_NotifyIconW(NIM_DELETE,&self->notify); PostQuitMessage(0); return 0;
         }
         return DefWindowProcW(w,msg,wp,lp);
     }
     int run(bool smoke) {
         int size=GetSystemMetrics(SM_CXSMICON);
         for(int i=0;i<4;++i) { icons[i]=(HICON)LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101+i),IMAGE_ICON,size,size,LR_DEFAULTCOLOR); if(!icons[i]) throw std::runtime_error("Embedded tray icon is missing"); }
-        if(smoke) { for(auto icon:icons) DestroyIcon(icon); writeText(cfg.logs/L"native-smoke-test.json",json({{"ok",true},{"embedded_icons",4},{"backend_names",cfg.engines.size()},{"tooltip_limit",127}}).dump(2)); return 0; }
+        animationReady=pulse.build(icons[1],size);
+        if(smoke) {
+            for(auto icon:icons) DestroyIcon(icon);
+            writeText(cfg.logs/L"native-smoke-test.json",json({
+                {"ok",true},{"profile",cfg.name},{"profile_display_name",cfg.displayName},
+                {"power_limit_watts",cfg.watts/1000.0},{"embedded_icons",4},
+                {"backend_names",cfg.engines.size()},{"tooltip_limit",127},
+                {"animation_frames",animationReady?TrayPulse::count:0}
+            }).dump(2));
+            return 0;
+        }
         migrateStartup();
         WNDCLASSW wc{}; wc.lpfnWndProc=proc; wc.hInstance=GetModuleHandleW(nullptr); wc.lpszClassName=L"LLMServerNativeTray"; RegisterClassW(&wc);
         window=CreateWindowExW(0,wc.lpszClassName,cfg.root.c_str(),WS_OVERLAPPED,0,0,0,0,nullptr,nullptr,wc.hInstance,this);
@@ -533,8 +605,9 @@ struct App {
         taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
         notify.cbSize=sizeof(notify); notify.hWnd=window; notify.uID=1; notify.uCallbackMessage=TrayMessage;
         updateIcon(true); worker=std::thread([this]{runServer();});
+        listener=std::thread([this]{activity.listen(port,stopEvent,window,UpdateMessage);});
         MSG msg; while(GetMessageW(&msg,nullptr,0,0)>0) { TranslateMessage(&msg); DispatchMessageW(&msg); }
-        SetEvent(stopEvent); if(worker.joinable()) worker.join();
+        SetEvent(stopEvent); if(listener.joinable()) listener.join(); if(worker.joinable()) worker.join();
         for(auto icon:icons) DestroyIcon(icon); return 0;
     }
 };
@@ -546,9 +619,11 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
     if(args.size()==6&&args[1]==L"--power-helper") {
         try { return powerHelper(std::stoul(args[2]),args[3],utf8(args[4]),std::stoul(args[5])); } catch(...) { return 2; }
     }
+    std::string requested;
     fs::path root=exePath().parent_path(); bool smoke=false,monitor=false; unsigned port=8080; UINT command=0;
     for(size_t n=1;n<args.size();++n) {
         if(args[n]==L"--root"&&n+1<args.size()) root=args[++n];
+        else if(args[n]==L"--profile"&&n+1<args.size()) requested=utf8(args[++n]);
         else if(args[n]==L"--port"&&n+1<args.size()) port=std::stoul(args[++n]);
         else if(args[n]==L"--smoke-test") smoke=true;
         else if(args[n]==L"--monitor") monitor=true;
@@ -562,7 +637,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
     std::wstring mutexName=L"Local\\LLMServerNative-"+rootKey(root)+(smoke?L"-test":L"");
     Handle mutex(CreateMutexW(nullptr,TRUE,mutexName.c_str())); if(GetLastError()==ERROR_ALREADY_EXISTS) { CoUninitialize(); return 0; }
     int code=0;
-    try { if(!port||port>65535) throw std::runtime_error("Invalid server port"); App app(root,port,monitor); code=app.run(smoke); }
+    try { if(!port||port>65535) throw std::runtime_error("Invalid server port"); App app(root,port,monitor,requested); code=app.run(smoke); }
     catch(const std::exception& e) { if(!smoke) MessageBoxW(nullptr,wide(e.what()).c_str(),L"LLM Server",MB_ICONERROR); code=1; }
     CoUninitialize(); return code;
 }

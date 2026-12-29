@@ -1,0 +1,16 @@
+{
+  "profiles": {
+    "rtx3090-24gb": {
+      "display_name": "RTX 3090 24 GB",
+      "gpu_name": "NVIDIA GeForce RTX 3090",
+      "power_limit_watts": 315,
+      "config": "rtx3090-24gb/llama-swap.yaml"
+    },
+    "rtx5090-32gb": {
+      "display_name": "RTX 5090 32 GB",
+      "gpu_name": "NVIDIA GeForce RTX 5090",
+      "power_limit_watts": 450,
+      "config": "rtx5090-32gb/llama-swap.yaml"
+    }
+  }
+}

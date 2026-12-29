@@ -1,8 +1,7 @@
 /models/*
-!/models/downloads.json
+!/models/models.json
 /runtimes/*
-!/runtimes/downloads.json
-/profiles/CURRENT
+!/runtimes/runtimes.json
 /.downloads/
 /profiles/*/logs/
 /profiles/*/*.totals*.json

@@ -13,7 +13,7 @@ Push-Location (Join-Path $root 'app')
 try {
     & $compiler rc /fo build/app.res app.rc
     if ($LASTEXITCODE -ne 0) { throw 'Resource compilation failed.' }
-    & $compiler c++ -std=c++17 -Os -DNDEBUG -target x86_64-windows-gnu -municode main.cpp build/app.res '-Wl,--subsystem,windows' -o $Output -lwinhttp -lws2_32 -lshell32 -lole32 -luuid -ladvapi32 -s
+    & $compiler c++ -std=c++17 -Os -DNDEBUG -target x86_64-windows-gnu -municode main.cpp build/app.res '-Wl,--subsystem,windows' -o $Output -lwinhttp -lws2_32 -lshell32 -lole32 -luuid -ladvapi32 -lgdi32 -s
     if ($LASTEXITCODE -ne 0) { throw 'Native tray compilation failed.' }
     Write-Output "Built $Output"
 } finally {

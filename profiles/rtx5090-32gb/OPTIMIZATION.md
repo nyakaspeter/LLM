@@ -9,7 +9,7 @@ one at a time. Use the full ID in the request's `model` field.
 | `muse-glimmer-1.5-30b` | Stock model. Recommended for accuracy. |
 | `muse-glimmer-1.5-30b-uncensored` | Same model with the refusal-direction projection on layers 1–51 at scale 1. This can change accuracy and does not guarantee compliance. |
 
-The launcher reads `profiles/CURRENT`. Start `LLM Server.exe` from the repository root.
+The launcher matches GPU 0 to `rtx5090-32gb` in `profiles/profiles.json`. Start `LLM Server.exe` from the repository root.
 The OpenAI API is at http://127.0.0.1:8080/v1 and the UI at http://127.0.0.1:8080/ui/.
 The tray shows the single running backend. Both names share a one-hour idle timeout.
 The tray applies a 450 W limit while the backend runs and restores the previous limit after unload.
