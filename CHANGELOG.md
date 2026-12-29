@@ -128,3 +128,21 @@ The launcher now selects a profile using NVIDIA GPU 0. The tray animates while r
 | --- | --- |
 | `models/downloads.json` | `models/models.json` |
 | `runtimes/downloads.json` | `runtimes/runtimes.json` |
+
+### `e440eef` · RTX 5090 · Qwen4 and Swift Qwen4 at 1M context
+
+Added `qwen4-35b-a3b` and `swift-qwen4-35b-a3b`, each with an `-uncensored` alias. Glimmer remains available. The RTX 3090 presets and dependencies are unchanged.
+
+**Migration from the Glimmer-only profile**
+
+1. Reuse llama-swap 286, Basalt 0.12.0, its Python and cuBLAS dependencies, and the existing Glimmer files. Add the four files pinned in [models/models.json](models/models.json) for the new presets.
+
+   | Preset | NVFP4 pack | Uncensored add-on |
+   | --- | --- | --- |
+   | [Qwen4](profiles/rtx5090-32gb/qwen4.json) | jesdga Qwen4 | lilcheaty refusal-projection vector |
+   | [Swift Qwen4](profiles/rtx5090-32gb/swift-qwen4.json) | ukisai Swift | empyrealworks `swift-qwen4-refusal-clamp.gguf` only |
+
+2. Keep the filenames and directories referenced in each JSON. If Swift previously used the generic vector, retain that file for Qwen4. The 3090 Heretic LoRAs exceed this Basalt version's rank limit.
+3. Restart the tray and confirm six IDs. Alternate standard and uncensored requests within each family and check that the backend stays loaded. Switching between families should replace the backend. Verify Glimmer still loads before clearing unused test packs.
+
+**Repository layout for both PCs.** Update local automation from `scripts/Build-NativeTray.ps1` and `scripts/Build-TrayIcons.ps1` to the same filenames under `app/`. The shared guide moved from `docs/OPTIMIZATION.md` to [OPTIMIZATION.md](OPTIMIZATION.md). These moves require no launcher rebuild.
