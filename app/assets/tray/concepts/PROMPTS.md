@@ -1,6 +1,6 @@
 # Neural knot icon concepts
 
-Generated with the built-in image generation tool. These source assets are converted into the tray application's multi-resolution ICO files by scripts/Build-TrayIcons.ps1.
+Generated with the built-in image generation tool. These source assets are converted into the tray application's multi-resolution ICO files by app/Build-TrayIcons.ps1.
 
 ## Ready base prompt
 

@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "server": {
+    "host": "127.0.0.1"
+  },
+  "models": [
+    {
+      "alias": "qwen4-35b-a3b",
+      "model": "../../models/jesdga/Qwen4-35B-A3B-Basalt/Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "0",
+      "max-context": 1048576,
+      "max-running": 1,
+      "kv": "nvfp4",
+      "vision": "dynamic",
+      "spec": 8,
+      "ple-io": "direct",
+      "kv-pool": "full",
+      "resident-budget-gib": 1
+    },
+    {
+      "alias": "qwen4-35b-a3b-uncensored",
+      "base": "qwen4-35b-a3b",
+      "adapter": {
+        "file": "../../models/lilcheaty/Qwen4-35B-A3B-refusal-projection-gguf/Qwen4-35B-A3B-experimental-speed-projection.gguf",
+        "mode": "project",
+        "layers": [
+          12,
+          29
+        ],
+        "scale": 1.0
+      }
+    }
+  ]
+}

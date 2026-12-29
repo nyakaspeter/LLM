@@ -1,4 +1,4 @@
-# Both aliases use a single Basalt engine and one set of GPU weights.
+# Each base model shares its Basalt process and weights with its uncensored alias.
 healthCheckTimeout: 300
 logLevel: info
 logToStdout: both
@@ -28,3 +28,53 @@ models:
       contextWindow: 1048576
       kv: "int8"
       speculation: "DFlash 2"
+  "qwen4-35b-a3b":
+    aliases: ["qwen4-35b-a3b-uncensored"]
+    cmd: >-
+      ./runtimes/basalt-v0.12.0-windows-x64/bin/basalt.exe serve --config ./profiles/rtx5090-32gb/qwen4.json --port ${PORT}
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /v1/models
+    concurrencyLimit: 1
+    capabilities:
+      in: [text, image]
+      out: [text]
+      tools: true
+      context: 1048576
+      reasoning: true
+      reasoning_efforts: [none, low, high, xhigh]
+      disableAuto: true
+    metadata:
+      contextWindow: 1048576
+      kv: "nvfp4"
+      speculation: "DFlash 2"
+  "swift-qwen4-35b-a3b":
+    aliases: ["swift-qwen4-35b-a3b-uncensored"]
+    cmd: >-
+      ./runtimes/basalt-v0.12.0-windows-x64/bin/basalt.exe serve --config ./profiles/rtx5090-32gb/swift-qwen4.json --port ${PORT}
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /v1/models
+    concurrencyLimit: 1
+    capabilities:
+      in: [text, image]
+      out: [text]
+      tools: true
+      context: 1048576
+      reasoning: true
+      reasoning_efforts: [none, low, high, xhigh]
+      disableAuto: true
+    metadata:
+      contextWindow: 1048576
+      kv: "nvfp4"
+      speculation: "DFlash 2"
+routing:
+  router:
+    use: group
+    settings:
+      groups:
+        single-gpu:
+          swap: true
+          exclusive: true
+          members:
+            - "muse-glimmer-1.5-30b"
+            - "qwen4-35b-a3b"
+            - "swift-qwen4-35b-a3b"

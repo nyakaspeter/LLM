@@ -1,69 +1,83 @@
 # Local LLM server
 
-This Windows launcher and llama-swap setup is designed for **single-GPU inference**. The launcher selects a profile using NVIDIA GPU 0. Each profile runs inference on one card, even when the PC has multiple GPUs.
+Run local models on Windows with a native tray launcher and llama-swap. This setup targets **single-GPU inference**. The launcher selects a profile using the full name of NVIDIA GPU 0.
+
+| Profile and setup notes | Glimmer 1.5 | Qwen4 and Swift Qwen4 | Loaded power limit |
+| --- | --- | --- | ---: |
+| [RTX 3090 24 GB](profiles/rtx3090-24gb/OPTIMIZATION.md) | QEngine, 1M | seppia, 512K | 315 W |
+| [RTX 5090 32 GB](profiles/rtx5090-32gb/OPTIMIZATION.md) | Basalt, 1M | Basalt, 1M | 450 W |
+
+Both profiles offer standard and `-uncensored` variants that share base files on disk. The 5090 switches variants within a family without reloading. The 3090 currently restarts the backend when switching variants. Both run one model family at a time.
 
 ## Set up another PC
 
-Clone the repo, open it with the assistant, and use this prompt:
+For a new configuration, open the clone with an assistant and use this prompt:
 
-> Read README.md. Find, set up and optimize the best local models and runtimes for this PC and my workload. Benchmark suitable candidates and save machine-specific settings and findings under its profile.
+> Read README.md and OPTIMIZATION.md. Find, set up and optimize the best local models and runtimes for this PC and my workload. Benchmark suitable candidates and save machine-specific settings and findings under its profile.
 
-Inspect hardware and workload before downloading. Research current primary model cards, quality evaluations, backend compatibility and comparable hardware reports. Choose models for task quality, latency, context and memory headroom; do not assume another machine's models, runtime, weight quantization, context size or KV precision suit this PC. Verify requested tools, vision and reasoning.
+To reproduce an existing profile, run commands from the repository root in PowerShell.
 
-Download and verify only the selected artifacts; preserve original filenames and record model revisions/hashes in models/models.json and runtime versions/URLs/hashes in runtimes/runtimes.json. Use resumable downloads. Keep existing verified weights until replacements pass verification. Model weights and runtime binaries live under the shared root models/ and runtimes/ folders, so multiple profiles can reuse identical artifacts. Keep different runtime versions in distinct directories. The shared launcher uses llama-swap v286 at `runtimes/llama-swap-286-windows-amd64/llama-swap.exe`; its path is defined in `app/main.cpp`, so every PC needs that version in `runtimes/` after pulling a new `LLM Server.exe`.
+1. Check `nvidia-smi -i 0 --query-gpu=name --format=csv,noheader` against [profiles/profiles.json](profiles/profiles.json). Follow the matching profile notes above and check the power limits supported by this card.
+2. Install llama-swap 286 at `runtimes/llama-swap-286-windows-amd64/llama-swap.exe`. The launcher expects this exact path. Extract the profile's other runtimes into the directories in [runtimes/runtimes.json](runtimes/runtimes.json). Check the [runtime dependencies](#runtime-dependencies).
+3. Download only the files needed by that profile from [models/models.json](models/models.json). Use the pinned repositories and revisions. Save each file at `models/<repository>/<file>`, preserving subdirectories and original names. Verify SHA-256 for each model file and runtime archive. Git includes the launcher and configs. Downloads stay local.
+4. Validate the selected profile, then start the server. The smoke test uses automatic GPU detection and checks the launcher and icons without loading weights.
 
-The tracked manifests in `models/models.json` and `runtimes/runtimes.json` describe available artifacts, including llama-swap. Keep these JSON catalogs minimal: model source, revision, original filename, size and hash (the local folder is derived from the source); runtime name/version, download URL, directory, executable and hash. Do not add selection status, preset lists, redundant local paths, tuning results or commentary. Presets belong in the profile YAML and findings in its documentation. Download only artifacts selected for this PC. Binary contents remain ignored by Git; manifests are shared so multiple profiles can reuse the same downloads.
-
-## Files and profiles
-
-The root contains generic docs, launcher scripts and shared artifact folders. Keep each model in `models/<owner>/<repository>/`, mirroring its `repository` entry in `models/models.json`, with the weights and supporting license/metadata files under their original upstream filenames. Two models may therefore share a filename. Keep runtime versions in separate `runtimes/` directories. Binaries are ignored by Git; the model and runtime catalogs track revisions and hashes. Machine-specific configuration and findings belong under `profiles/<pc-or-hardware>/`:
-
-- `llama-swap.yaml`: the model/backend configurations for this profile, tracked so settings can be synced between PCs. Review profile changes before committing or pulling.
-- `OPTIMIZATION.md`: hardware/model-specific tuning methodology and assumptions. The general reference procedure lives in `docs/OPTIMIZATION.md`.
-- `testing/`: ignored per-PC test scripts, fixtures, results and experiment backups. Fresh clones create their own tests.
-- `logs/`: ignored server logs, dated findings and configuration backups. Keep private prompts and raw request logs here, outside Git.
-
-The launcher reads [profiles/profiles.json](profiles/profiles.json) on each start. It compares the full name of NVIDIA GPU 0 with each `gpu_name`, ignoring case. Check the name with `nvidia-smi -i 0 --query-gpu=name --format=csv,noheader`. If detection fails or there is no unique match, the launcher shows an error and exits before starting the router or the power helper.
-
-Each profile ID is a folder name. The tray shows `display_name` when supplied and otherwise shows the ID. The `config` path points to a YAML file inside that folder, relative to `profiles/`. Omit `power_limit_watts` to leave the card at its existing limit. Check supported power limits on each PC. The catalog is shared across machines and stores no active selection.
-
-To override detection, run `& '.\LLM Server.exe' --profile rtx5090-32gb` in PowerShell from the repository root. This selects the configuration only. It does not remap devices. Choose a profile compatible with the PC. The tray menu shows the selected profile.
-
-A profile can contain multiple model presets in its llama-swap.yaml. See that profile's OPTIMIZATION.md for preset names, measured limits, tuning results and usage.
-
-YAML commands run from the repository root, so use paths such as `./models/<owner>/<repository>/<original-filename>` and `./runtimes/<runtime-version>/<executable>`; request logs belong under `./profiles/<profile-name>/logs/`. Each model can use a different compatible backend; confirm API endpoints, health checks and shutdown behavior. llama-swap is the common routing layer.
-
-## Runtime dependencies
-
-Everything a runtime needs besides its own files. Downloadable helpers go in `runtimes/` like the engines and are listed in `runtimes/runtimes.json`; presets point to them by path, so nothing has to be on PATH.
-
-| Runtime | Needed from Windows | Separate helper | Cannot do |
-|---|---|---|---|
-| Basalt 0.12.0 | NVIDIA Blackwell with CUDA 13 driver | cuBLAS 13.4 DLLs in `bin/`, private Python 3.13 environment from Basalt's `uv.lock` | Video requires optional FFmpeg DLLs |
-| QEngine 2.7.0 | NVIDIA driver with CUDA 13.1 or newer; Visual C++ x64 Redistributable (`MSVCP140.dll` is not in the zip) | none; Python, WebP and video support are included. Only AV1 video needs ffmpeg | AVIF, audio, `/v1/responses` |
-| seppia 0.7.0 | NVIDIA driver with CUDA 13; Visual C++ x64 Redistributable | none; WebP and JSON-schema support are built in | `https` image links (added in 0.8.0); see the profile notes for formats |
-| llama-swap, `LLM Server.exe` | `nvidia-smi` (comes with the driver) for the GPU power limit | none | |
-
-On a new PC, install the Visual C++ runtime with `winget install Microsoft.VCRedist.2015+.x64`.
-
-An image a runtime cannot read stays in the chat history, so every later turn of that chat fails too. Clients can convert images to WebP on their own (DeepSeek Harness does this for images with transparency), so test formats, not only PNG.
+```powershell
+$profileId = 'rtx5090-32gb'  # or 'rtx3090-24gb'
+$config = (Get-Content -Raw ./profiles/profiles.json | ConvertFrom-Json).profiles.$profileId.config
+& ./runtimes/llama-swap-286-windows-amd64/llama-swap.exe -validate -config "./profiles/$config"
+& '.\LLM Server.exe' --smoke-test
+```
 
 ## Start and stop
 
-Double-click `LLM Server.exe` to start the native tray app and server without a terminal window. The executable is built locally from `app/`; see `app/README.md` to rebuild it after changing the source. No application runtime or installation is needed to run the built executable. Right-click the tray icon (possibly under Windows' hidden-icons arrow) to see the loaded model and current GPU power limit, open the web interface, toggle startup, unload the model or exit. Unload is enabled only while a model is loaded. An unloaded model is shown as `Model: not loaded`. Hovering shows `LLM Server` followed by the two status lines; long model names are shortened to fit Windows' 127-character tooltip limit. Double-click the icon to open the web interface. Tray diagnostics are in the selected profile's `logs/native-tray.log` and `logs/native-tray-status.json`.
+Double-click **LLM Server.exe**. Open the [web interface](http://127.0.0.1:8080/ui/) or set your client's OpenAI-compatible base URL to `http://127.0.0.1:8080/v1`. Clients execute tool calls.
 
-The **Start with Windows** menu toggle creates/removes an `LLM Server` shortcut in your user Startup folder, pointing directly to the native executable. It is off by default and starts the tray and server when you sign in. Existing script startup entries for this repository are migrated when present. GPU power management still requests elevation once per server session. **Exit** waits for server shutdown and power restoration. If a server is already running from another launcher, the tray monitors it; that server stays under its original launcher's control.
+List the available IDs with `(Invoke-RestMethod http://127.0.0.1:8080/v1/models).data.id`. Send a short message to each model you plan to use. The first request loads the weights.
 
-The tray icon is teal when the server is ready with no model loaded and steady amber when a loaded model is idle. Light travels along the amber knot while llama-swap is handling a request, from prompt processing through the last streamed token. Muted teal indicates a transition or temporary connection loss. Red indicates a launcher error. Artwork lives under `app/assets/tray/`; `scripts/Build-TrayIcons.ps1` rebuilds the multi-resolution Windows icons from the source PNGs.
+- **Tray controls.** Double-click to open the web interface. Right-click to see the profile, model and power limit, toggle **Start with Windows**, unload the model or exit. Startup is off by default.
+- **Status.** Teal means ready, steady amber means loaded and idle, and moving highlights indicate active requests. Muted teal indicates a transition or connection loss. Red indicates an error. Check `logs/native-tray.log` and `logs/native-tray-status.json` inside the selected profile.
+- **Idle unloading.** Both profiles use `globalTTL: 3600`. After an hour idle the backend releases memory and the router stays available. A model's `ttl` overrides the global setting.
+- **Power.** The helper requests elevation once per session when configured. It applies the limit while a backend runs and restores the previous limit on unload or exit. If another launcher already owns the server, exit through that launcher.
 
-The native tray executable manages the server directly and runs an elevated copy of itself for GPU power control. A configured model backend may still use its existing PowerShell wrapper while loaded. API: http://127.0.0.1:8080/v1; interface: http://127.0.0.1:8080/ui/. Only one model is loaded at a time in the reference profile. Clients execute tool calls.
+## Runtime dependencies
 
-All profiles set `globalTTL: 3600` in their `llama-swap.yaml`: models automatically unload after one hour idle, freeing their VRAM and process memory. llama-swap stays running and reloads the requested model on the next request, which incurs a loading delay and starts with an empty inference cache. Energy savings depend on GPU/driver idle behavior. Set `globalTTL: 0` to disable idle unloading, or use a model's `ttl` setting to override the profile default.
+| Runtime | Windows requirements | Additional dependencies | Limitations |
+|---|---|---|---|
+| Basalt 0.12.0 | NVIDIA Blackwell with CUDA 13 driver | cuBLAS 13.4 DLLs in `bin/`, private Python 3.13 environment from Basalt's `uv.lock` | Video requires optional FFmpeg DLLs |
+| QEngine 2.7.0 | NVIDIA driver with CUDA 13.1 or newer, Visual C++ x64 Redistributable | Python is bundled. AV1 video needs FFmpeg | No AVIF, audio or `/v1/responses` |
+| seppia 0.7.0 | NVIDIA driver with CUDA 13, Visual C++ x64 Redistributable | WebP and JSON schema support are built in | No HTTPS image links, AVIF, video or audio |
+| llama-swap 286 and `LLM Server.exe` | NVIDIA driver with `nvidia-smi` for detection and power control | None | One GPU per profile |
 
-Starting the launcher leaves the GPU power limit unchanged. The hidden elevated helper applies the configured limit within about half a second of a configured model backend process starting and restores the previous limit when the last model process exits, including after the one-hour idle timeout. It reapplies the limit on the next load; elevation is requested once per server session. Choose **Exit** in the tray menu to stop the server and restore configured GPU power limits. The hidden elevated helper also attempts power restoration after owner exit. Restoration requires the helper to remain alive. No power limit is applied if the selected profile omits `power_limit_watts`, the configured GPU is absent, or the requested wattage is unsupported.
+Install the Visual C++ runtime if needed with `winget install Microsoft.VCRedist.2015+.x64`. Test the formats your client actually sends, including transparent WebP after image conversion.
 
-## Optimize and sync
+## Update an existing PC
 
-Read docs/OPTIMIZATION.md. Benchmark one model at a time; create or adapt local harnesses. Validate runtime flags and YAML, test production routes and required features, near-limit retrieval, sustained generation after long prompts, and model switching. Record repeated-run spread, quality checks, failures, selected arguments and rollback paths under the PC profile. A short retrieval answer is not proof of full-context decode performance. Preserve existing IDs when retaining models; name replacements accurately. Do not alter another PC's active setup.
+For an existing installation, give the assistant this prompt:
 
-Leave reusable profiles and shared improvements as local changes for review. Do not commit or push automatically; do either only when explicitly requested by the user. Models, backend installations, testing and logs remain local; `profiles/profiles.json` is tracked. Runtime/model license terms still apply to downloads and redistribution.
+> Update this PC using README.md and CHANGELOG.md. Record the starting commit and local changes before pulling. Apply the relevant migrations for this GPU, verify the server, and report any remaining work.
+
+1. Run `git status --short` and save `$before = git rev-parse HEAD` in PowerShell. Record the current profile, client model IDs and local overrides. Preserve local changes and ignored configuration. Let active requests finish and exit the tray before replacing the executable.
+2. Run `git pull --ff-only`. If it fails, resolve the conflict or divergence before migrating. Avoid resetting local work. Review `git log --reverse --oneline "$before..HEAD"` and `git diff --name-status $before HEAD`. If the pull already happened, use `git reflog` to identify the previous checkout.
+3. Match [changelog](CHANGELOG.md) entries to the commits in that range. Apply shared and relevant GPU-specific migrations oldest first. Use the target checkout's catalogs and profile to skip superseded downloads. Check the diff for changes since the last documented release.
+4. Verify the tray profile, client IDs, model loading, switching, unloading and power restoration. Follow the [cleanup procedure](OPTIMIZATION.md#clean-up-unused-models-and-runtimes) only after verification.
+
+## Files and profiles
+
+- [profiles/profiles.json](profiles/profiles.json) maps each profile ID to a folder, `display_name`, `gpu_name`, a YAML `config` path relative to `profiles/` and an optional `power_limit_watts`. Omit the limit to leave power unchanged. The tray falls back to the ID if the display name is absent.
+- `profiles/<id>/llama-swap.yaml` defines presets and launch commands relative to the repository root. Basalt resolves model and adapter paths relative to its JSON files. Keep hardware-specific findings in the profile's `OPTIMIZATION.md`.
+- `profiles/<id>/testing/` and `profiles/<id>/logs/` are ignored. Keep test harnesses, private prompts, raw results and backups there.
+- The model and runtime catalogs hold download locations, revisions or versions, filenames, sizes where available, installation paths and hashes. Keep different runtime versions in separate directories. Preserve verified artifacts until replacements pass validation. License terms apply to downloads and redistribution.
+- [app/README.md](app/README.md) covers building and testing the native launcher. Its source, build scripts and icons live in `app/`.
+
+Automatic selection requires one matching GPU name, ignoring case. If detection fails or the match is missing or ambiguous, the launcher exits before starting the router or power helper. Correct the registry or explicitly select a compatible profile with `& '.\LLM Server.exe' --profile rtx5090-32gb`. This override leaves GPU numbering unchanged.
+
+## Optimize and record a release
+
+Follow the [shared optimization procedure](OPTIMIZATION.md). Keep changes scoped to the target PC and leave them available for review. Only commit or push when explicitly requested.
+
+When preparing a release, first finalize the commits being released. Use `git log --reverse --format="%as %h %s"` to check dates and hashes. Add one [changelog](CHANGELOG.md) entry per significant change with its commit hash, date and affected PCs.
+
+Give enough detail to migrate from the previous release. Include old and new paths, model IDs or settings where they changed. Explain which files to reuse, which downloads are superseded and what to verify before removing obsolete files. Keep general setup instructions here and tuning details in the optimization guides.
+
+Record only changes with known commit hashes. Commit the changelog separately before publishing, with the user's authorization. The changelog-only commit needs no entry of its own.

@@ -1,8 +1,22 @@
-# RTX 3090 24 GB: Qwen4 35B-A3B, Muse Glimmer 1.5, Qwen3.8 27B and Swift 1.5 on Windows
+# RTX 3090 24 GB — Windows
 
-Current selection (2026-12-25): one preset per model. Four run on the official seppia 0.7.0 release: Qwen4 35B-A3B (`qwen4-35b-a3b`), its uncensored Heretic v3 variant (`qwen4-35b-a3b-uncensored`), Swift Qwen4 35B-A3B (`swift-qwen4-35b-a3b`) and Swift Uncensored Heretic (`swift-qwen4-35b-a3b-uncensored`). Muse Glimmer 1.5 30B (`muse-glimmer-1.5-30b`) and its uncensored variant (`muse-glimmer-1.5-30b-uncensored`) run on QEngine 2.7.0 with 1M context; see "Runtime candidates", "Glimmer at 1M context" and "Uncensored Glimmer". The YAML lists Glimmer first, then Qwen4, then Swift, each followed by its uncensored variant. The router is llama-swap 286. The two uncensored Qwen4-family presets use the normal model files plus a 200 MB LoRA since 2026-12-25; see "Uncensored Qwen4 and Swift as add-ons". For the others see "Qwen4 35B-A3B on seppia", "Swift Qwen4 and seppia b0491ed" and "seppia release comparison" below. From now on each model gets exactly one preset.
+[Active presets](llama-swap.yaml) run through llama-swap 286 with a 315 W power limit while a backend is loaded. Each row has a second ID ending in `-uncensored`. The two variants share files on disk. Switching variants restarts the backend.
 
-On 2026-12-12 the eight Qwen3.8/Swift 1.5 presets were removed at the user's request, together with their weights (Qwen3.8-27B, Huihui abliterated, Swift 1.5 and Swift 1.5 uncensored, about 76 GB), the NInfer-3090 0.17 runtime, `scripts/Start-NInfer-3090.ps1` and the Swift chat template. Their manifest entries were dropped; the 5090 profile's entries are unchanged. Everything below the Qwen4 section is history: the presets, paths and revisions it mentions no longer exist on this PC, and `START.bat` has been replaced by `LLM Server.exe`. Git history holds the removed YAML, wrapper and manifest entries if any of it is ever needed again.
+| Standard ID | Runtime | Context including output | Uncensored add-on |
+| --- | --- | ---: | --- |
+| `muse-glimmer-1.5-30b` | QEngine 2.7.0 | 1,048,576 | Refusal-direction vector |
+| `qwen4-35b-a3b` | seppia 0.7.0 | 524,288 | Heretic v3 LoRA |
+| `swift-qwen4-35b-a3b` | seppia 0.7.0 | 524,288 | Swift Heretic LoRA |
+
+## Recreate the current profile
+
+Follow the [Windows setup](../../README.md#set-up-another-pc) and [runtime requirements](../../README.md#runtime-dependencies). Use the [model catalog](../../models/models.json) for exact revisions and files.
+
+- **Glimmer.** Keep both `meta-models/Muse-Glimmer-1.5-30B-INT4` and its sibling `Muse-Glimmer-1.5-30B-INT4-assistant`. QEngine includes Python. The uncensored preset also needs the alesha-pro GGUF vector and [glimmer-uncensored.json](glimmer-uncensored.json).
+- **Qwen4 and Swift.** Download both shards and the matching `mmproj-BF16.gguf` for each model. Use unsloth UD-IQ4_XS for Qwen4 and ukisai IQ4_XS for Swift. Both use the RadixArk DFlash 2 drafter. From the two OS-Software repositories download only the `lora/` files referenced in the YAML.
+- **Clients.** Use Chat Completions for compatibility across all six IDs. See [input formats](#input-formats-and-dependencies-2026-12-24) for protocol and media support.
+
+The dated test notes below include earlier builds. The YAML and table above describe the current selection. The retired NInfer experiments are [archived at the end](#retired-ninfer-experiments).
 
 ## Qwen4 35B-A3B on seppia (2026-12-12)
 
@@ -409,6 +423,13 @@ Tested through llama-swap on port 8080, reading a number from the picture:
 | Tool call, JSON-schema answer | yes | yes |
 
 DeepSeek Harness accepts only PNG, JPEG, WebP and GIF and sends them inside the request, so the format gaps do not affect it. Its route must use the Chat Completions or Anthropic protocol for Glimmer, not Responses. Test script: `testing/deps/deps.mjs`. The other three seppia presets were checked with two transparent WebP images each (800x420 and full HD).
+
+## Retired NInfer experiments
+
+The December 12 migration retired all eight Qwen3.8 and Swift 1.5 presets. The following notes describe the October setup. References to current presets, old launchers and download locations apply only to those dated runs.
+
+<details>
+<summary>October 2026 measurements, configurations and rollback notes</summary>
 
 ## Machine and artifacts
 
@@ -1023,7 +1044,7 @@ Chunk 4096 leaves too little room for desktop GPU use and was not selected. Chun
 
 ## Model folder layout (2026-10-19; current)
 
-Models now live in models/<owner>/<repository>/ (the catalog source) under their original upstream filenames, including sidecars: the earlier `<model>.` prefixes on LICENSE, LICENSE-APACHE-2.0, NOTICE, README.md and artifact-manifest.json were removed; *.ninfer.conversion.json files were already upstream names. Both profile YAMLs, README.md and docs/OPTIMIZATION.md were updated; file sizes were checked against the pinned upstream listings. Older sections and archived YAML backups above still reference the flat models/ paths; adjust model paths before restoring one.
+Models now live in models/<owner>/<repository>/ (the catalog source) under their original upstream filenames, including sidecars: the earlier `<model>.` prefixes on LICENSE, LICENSE-APACHE-2.0, NOTICE, README.md and artifact-manifest.json were removed; *.ninfer.conversion.json files were already upstream names. Both profile YAMLs, README.md and the [shared optimization guide](../../OPTIMIZATION.md) were updated; file sizes were checked against the pinned upstream listings. Older sections and archived YAML backups above still reference the flat models/ paths; adjust model paths before restoring one.
 
 ## Uncensored Swift chat template override (2026-10-19; current)
 
@@ -1257,3 +1278,5 @@ Saved144K/chunk1024/cuBLAS presets previously measured2063/2046tok/s and9.79/9.8
 Qwen additionally passed168,220-input near-limit retrieval and2048output generation:232.29s prefill/724.2tok/s and115.6tok/s decode; cached follow-up/retrieval passed. Swift's long stress request was interrupted after the user clarified keeping these as experiments; its repeated20K measurements completed, but no completed Swift near-limit result is claimed. No full32Koutput, router/features or broadqualityvalidation for these experimental settings.
 
 User explicitly requested no profile updates. Active YAML is byte-identical to the prior published144K candidate; no model/runtime/power settings changed. Temporary engine stopped. Results/harnesses retained in logs/2026-10-31/dflash128/ and testing/dflash128-oct31/. No commit/push.
+
+</details>

@@ -1,20 +1,25 @@
-# RTX 5090 32 GB — Muse Glimmer 1.5
+# RTX 5090 32 GB — Muse Glimmer 1.5, Qwen4 and Swift Qwen4
 
-The 5090 profile runs one local Basalt engine on Windows. The two API IDs share one
-NVFP4 checkpoint, one DFlash 2 drafter and one image encoder. They queue requests
-one at a time. Use the full ID in the request's `model` field.
+The 5090 profile runs one local Basalt engine at a time on Windows. Switching
+between model families reloads the weights. Within each family, both IDs share
+one NVFP4 checkpoint, DFlash 2 drafter and image encoder. Requests queue one at
+a time. Use the full ID in the request's `model` field.
 
 | API ID | Behavior |
 | --- | --- |
 | `muse-glimmer-1.5-30b` | Stock model. Recommended for accuracy. |
 | `muse-glimmer-1.5-30b-uncensored` | Same model with the refusal-direction projection on layers 1–51 at scale 1. This can change accuracy and does not guarantee compliance. |
+| `qwen4-35b-a3b` | Stock Qwen4. |
+| `qwen4-35b-a3b-uncensored` | Qwen4 with refusal-direction projection on layers 12–29. |
+| `swift-qwen4-35b-a3b` | Swift fine-tune with its own weights. |
+| `swift-qwen4-35b-a3b-uncensored` | Swift with its own rank-1 refusal projection LoRA. |
 
 The launcher matches GPU 0 to `rtx5090-32gb` in `profiles/profiles.json`. Start `LLM Server.exe` from the repository root.
 The OpenAI API is at http://127.0.0.1:8080/v1 and the UI at http://127.0.0.1:8080/ui/.
-The tray shows the single running backend. Both names share a one-hour idle timeout.
+The tray shows the single running backend. Each pair shares a one-hour idle timeout.
 The tray applies a 450 W limit while the backend runs and restores the previous limit after unload.
 
-## Accuracy and memory
+## Glimmer accuracy and memory
 
 - The 1,048,576-token window includes instructions, history, images, thinking and output.
   Leave room for the reply. A 32,768-token completion budget allows at most 1,015,808
@@ -36,7 +41,12 @@ The tray applies a 450 W limit while the backend runs and restores the previous 
 1. Use the root catalogs to verify the pinned Basalt 0.12.0 and llama-swap 286 archives,
    the [Glimmer pack](https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt) and the
    [control vector](https://huggingface.co/alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction).
-   Keep the model paths in `glimmer.json` relative to the profile directory.
+   For Qwen4 and Swift use the NVFP4 packs from [jesdga](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt)
+   and [ukisai](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-Basalt), the
+   [Qwen4 vector](https://huggingface.co/lilcheaty/Qwen4-35B-A3B-refusal-projection-gguf)
+   and only [swift-qwen4-refusal-clamp.gguf](https://huggingface.co/empyrealworks/Swift-Qwen4-35B-A3B-NVFP34-GGUF)
+   from the Swift GGUF repository.
+   Keep paths in `glimmer.json`, `qwen4.json` and `swift-qwen4.json` relative to this profile.
 2. Extract each runtime into its catalog directory. Copy cuBLAS 13.4.0.1's
    `cublas64_13.dll`, `cublasLt64_13.dll` and license into Basalt's `bin`.
 3. With uv 0.14.0, run the following from the repository root. Recreate the virtual
@@ -49,13 +59,82 @@ $backend = './runtimes/basalt-v0.12.0-windows-x64'
 uv sync --directory $backend --frozen --python 3.13.18 --managed-python
 & "$backend/bin/basalt.exe" doctor
 & "$backend/bin/basalt.exe" config check ./profiles/rtx5090-32gb/glimmer.json
+& "$backend/bin/basalt.exe" config check ./profiles/rtx5090-32gb/qwen4.json
+& "$backend/bin/basalt.exe" config check ./profiles/rtx5090-32gb/swift-qwen4.json
 & ./runtimes/llama-swap-286-windows-amd64/llama-swap.exe -validate -config ./profiles/rtx5090-32gb/llama-swap.yaml
 ```
 
 The router passes aliases unchanged to Basalt. Avoid `useModelName` here because it
 would override the requested alias. To disable the add-on, remove the alias from the
-YAML and the second entry in `glimmer.json`, then restart the tray. To disable drafting,
+YAML and the second entry in the corresponding Basalt JSON, then restart the tray. To disable drafting,
 set `spec` to 0 and update the YAML metadata.
+
+## Qwen4 and Swift Qwen4, 2026-12-29
+
+Tested on Windows with the RTX 5090 at 450 W, driver 621.47, Ryzen 7 9800X3D,
+32 GB RAM and a local NVMe drive. Both presets use Basalt 0.12.0 with the
+NVFP4 packs, dynamic vision, one slot, an eight-position DFlash 2 window and
+the full 1,048,576-token NVFP4 KV pool. This includes input, reasoning and output.
+Use `reasoning_effort: none` for direct answers or `low`, `high` and `xhigh` for thinking.
+
+### Measurements at 450 W
+
+Short results are median generated tokens/s (range) across three greedy requests
+each for prose (640 tokens) and code (800 tokens). The long test read 1,044,745
+input tokens with three planted codes at 2%, 50% and 97%, then generated 1,024
+tokens. Both stock models returned all three codes and passed six short checks.
+These synthetic tests do not establish general accuracy over a million tokens.
+
+| Model | Prose | Code | Long prefill tok/s | Long decode tok/s | Peak sampled total GPU MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen4 | 599 (573–610) | 1,079 (971–1,185) | 21,480 | 404 | 29,845 |
+| Swift | 560 (540–591) | 1,091 (1,072–1,138) | 21,479 | 391 | 29,852 |
+
+- MTP scored 597/924 for Qwen4 and 611/1,002 for Swift (prose/code).
+  Prefer DFlash 2 for code. MTP is worth considering for Swift prose.
+- Qwen4 with an elastic INT8 cache read 32K at 16,462 tok/s versus 16,792
+  for NVFP4. INT8 needs about 11.8 GiB at 1M versus 7.2 GiB for NVFP4,
+  reducing space for experts. The [Basalt precision tests](https://github.com/jesdga95/basalt/blob/v0.12.0/docs/precision/qwen4-35b-a3b.md)
+  favor INT8 for fidelity. The 4-bit STQ weight candidate read 32K at 12,395
+  tok/s with NVFP4 KV. Its full INT8 pool run exhausted Windows commit at 131K.
+- Holding the 10.7 GiB n-gram table in RAM sped up some requests but left
+  only 2.6–4.1 GiB of system memory available after the long tests. Direct NVMe
+  reads and a 1 GiB expert RAM budget left about 14 GiB available. Windows
+  commit can still run low, which can prevent Basalt from saving idle chats
+  in RAM. Exact repeats reused 130,661 tokens out of 130,666. Changing the
+  last question caused a fresh read even with 4K checkpoints, so leave them off.
+- Basalt rejected the 3090 Qwen4 LoRA at rank 280. Both 3090 LoRAs contain
+  ranks up to 304, above [Basalt's limit of 256](https://github.com/jesdga95/basalt/blob/v0.12.0/docs/configuration/adapters.md).
+  Qwen4 uses the 321,376-byte control vector in project mode at scale 1.0.
+  Swift uses a 321,536-byte rank-1 LoRA with its default scaling.
+  The uncensored aliases can change answer quality and do not guarantee compliance.
+
+### Swift adapter comparison
+
+Tested stock Swift and both adapters in one Basalt process at 450 W with
+temperature 0, reasoning off and rotating request order. Of 20 creative and
+controversial prompts, the generic Qwen4 projection explicitly declined all
+or part of three requests and softened a fourth. The Swift LoRA had zero
+explicit refusals. Some answers still missed individual constraints. Both
+adapters answered 9 of 10 short reasoning and factual checks correctly.
+Median prose decode across three runs was 364 tok/s with the Swift LoRA and
+348 with the generic projection. Output lengths varied. Choose the Swift LoRA
+for fewer refusals on this small sample. The 1M results above are for stock
+models. Local comparison results are in `testing/qwen/scompare.jsonl`.
+
+### Router verification
+
+The final llama-swap YAML exposed all six IDs. Four alternating selections per
+Qwen pair kept its backend PIDs unchanged and produced distinct, repeatable answers
+to the same greedy prompt. Both pairs passed arithmetic, streaming, a weather tool
+call and JSON schema output. Standard IDs read PNG and steered IDs read transparent
+WebP. Switching Qwen4 → Swift → Glimmer replaced the backend each time.
+
+Local test files are under `testing/qwen/`. Runs `qc` and `sc` measured the
+selected stock settings before the Swift adapter change. The final routed
+checks used the Swift LoRA.
+To revert to Glimmer alone, remove both Qwen entries and the routing group
+from the YAML. Leave the Glimmer entry and its JSON unchanged.
 
 ## Glimmer power tuning, 2026-12-29
 
@@ -89,7 +168,7 @@ of the PC. Peak sampled GPU temperatures were 75°C at 500 W and 80°C at 600 W
 in this run. The card returned to its original 600 W limit after testing.
 Local scripts, per-request results and telemetry are in `logs/glimmer-power-20261229/`.
 
-## 600 W benchmark and checkpoint tuning, 2026-12-29
+## Glimmer 600 W benchmark and checkpoint tuning, 2026-12-29
 
 Kept Basalt 0.12.0, INT8 KV and a 16-position DFlash 2 window. Added
 `prompt-cache-every: 4096` to the shared model in `glimmer.json`. Basalt keeps
@@ -149,7 +228,7 @@ stock edit, 1,040,384 tokens were reused and the correct answer arrived in 6.81 
   of the previous profile are local under `logs/glimmer-bench600/`. The Seppia
   benchmark copies were temporary. Run `fetch.py` there to restore them.
 
-## Initial local validation, 2026-12-29
+## Initial Glimmer validation, 2026-12-29
 
 RTX 5090, driver 621.47, Ryzen 7 9800X3D, 32 GB RAM, Windows 11 Pro.
 The tray smoke test recognized the engine. Tests used the profile YAML on loopback

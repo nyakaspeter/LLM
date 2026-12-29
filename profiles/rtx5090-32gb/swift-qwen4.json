@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "server": {
+    "host": "127.0.0.1"
+  },
+  "models": [
+    {
+      "alias": "swift-qwen4-35b-a3b",
+      "model": "../../models/ukisai/Swift-Qwen4-35B-A3B-Basalt/Swift-Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "0",
+      "max-context": 1048576,
+      "max-running": 1,
+      "kv": "nvfp4",
+      "vision": "dynamic",
+      "spec": 8,
+      "ple-io": "direct",
+      "kv-pool": "full",
+      "resident-budget-gib": 1
+    },
+    {
+      "alias": "swift-qwen4-35b-a3b-uncensored",
+      "base": "swift-qwen4-35b-a3b",
+      "adapter": {
+        "file": "../../models/empyrealworks/Swift-Qwen4-35B-A3B-NVFP34-GGUF/swift-qwen4-refusal-clamp.gguf"
+      }
+    }
+  ]
+}

@@ -1,12 +1,20 @@
 # Native LLM Server tray
 
-C++17 with Win32 menus, Shell_NotifyIcon, WinHTTP and a Windows job object. There is no .NET, PowerShell or browser runtime in the tray/supervisor. Short-lived nvidia-smi calls handle GPU readings and power limits. The elevated power helper is another invocation of the same executable; the UI stays unelevated. An existing backend-specific PowerShell wrapper may still run while that model is loaded.
+The C++17 launcher uses Win32 menus, Shell_NotifyIcon, WinHTTP and a Windows job object. The UI stays unelevated. A second instance handles power limits through `nvidia-smi`. For installation and use, see the [server README](../README.md).
 
 ## Build
 
-Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-NativeTray.ps1` from the repository root. The build writes `LLM Server.exe` in the root with embedded icons and application identity. Include the updated EXE when committing changes to the app so other PCs can run it after pulling. The compiler and build cache stay local.
+Download the portable Windows x86-64 Zig 0.15.2 ZIP listed in [toolchain/downloads.json](toolchain/downloads.json). Verify its SHA-256 against that file and extract it under `app/toolchain/`. Run these PowerShell commands from the repository root with the tray closed.
 
-The build uses the portable Zig 0.15.2 C++ toolchain under `app/toolchain/zig-x86_64-windows-0.15.2/`. Download its Windows x86-64 ZIP from the URL recorded in `app/toolchain/downloads.json`, verify SHA-256 `3a0ed1e8799a2f8ce2a6e6290a9ff22e6906f8227865911fb7ddedc3cc14cb0c`, then extract into `app/toolchain/`. No system installation is required. Its C++ libraries are statically linked; the compiler is not needed to run the app. Compiler caches live under the ignored `app/build/zig-cache/` folder.
+```powershell
+# Only after changing the source PNGs
+./app/Build-TrayIcons.ps1
+
+./app/Build-NativeTray.ps1
+& '.\LLM Server.exe' --smoke-test
+```
+
+The build embeds the icons in the root `LLM Server.exe`. Include the rebuilt executable when launcher code or resources change. Zig and the build cache stay local. Running the shipped executable requires no compiler.
 
 ## Behavior
 
