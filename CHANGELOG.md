@@ -154,3 +154,18 @@ Added `qwen4-35b-a3b` and `swift-qwen4-35b-a3b`, each with an `-uncensored` alia
 3. Restart the tray and confirm six IDs. Alternate standard and uncensored requests within each family and check that the backend stays loaded. Switching between families should replace the backend. Verify Glimmer still loads before clearing unused test packs.
 
 **Repository layout for both PCs.** Update local automation from `scripts/Build-NativeTray.ps1` and `scripts/Build-TrayIcons.ps1` to the same filenames under `app/`. The shared guide moved from `docs/OPTIMIZATION.md` to [OPTIMIZATION.md](OPTIMIZATION.md). These moves require no launcher rebuild.
+
+### `a48dd09` · RTX 3090 · QEngine 2.7.2 and one process for both Glimmer IDs
+
+`muse-glimmer-1.5-30b` and `muse-glimmer-1.5-30b-uncensored` now share one QEngine process, so switching between them no longer reloads the model. QEngine 2.7.2 also fixes tool calls with unknown or repeated parameters. The model IDs, the Qwen4 and Swift presets and the RTX 5090 profile are unchanged.
+
+**Migration**
+
+1. Download QEngine 2.7.2 from [runtimes/runtimes.json](runtimes/runtimes.json), verify its hash and extract it to `runtimes/qengine-2.7.2-win-x64`. Reuse all model files, including the refusal-direction vector, which is now loaded for both IDs.
+2. Carry over local changes to the Glimmer preset. The separate `muse-glimmer-1.5-30b-uncensored` entry is gone from `llama-swap.yaml`; `setParamsByID` creates that ID and overrides any `steering` value a client sends. `GLIMMER_POOL_GB` went from 7 to 6, because 2.7.2 needs about 0.5 GB more VRAM with the vector.
+3. Restart the tray and confirm six IDs. Model lists now show the Glimmer IDs instead of display names. Alternate requests between both Glimmer IDs and check that the backend process stays the same.
+4. Remove `runtimes/qengine-2.7.0-win-x64` after Glimmer, Qwen4 and Swift pass.
+
+### `4af0e05` · Both PCs · Assistant rules and shorter README
+
+Added [AGENTS.md](AGENTS.md) with the standing rules for assistants. The release rules moved from the README to the top of this file, and engine format limits are now only in the profile notes. No migration is needed. Claude Code ignores `AGENTS.md` if the repository or a folder above it has a `CLAUDE.md`.
