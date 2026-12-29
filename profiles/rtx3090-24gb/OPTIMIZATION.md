@@ -1,10 +1,10 @@
 # RTX 3090 24 GB — Windows
 
-[Active presets](llama-swap.yaml) run through llama-swap 286 with a 315 W power limit while a backend is loaded. Each row has a second ID ending in `-uncensored`. The two variants share files on disk. Switching variants restarts the backend.
+[Active presets](llama-swap.yaml) run through llama-swap 286 with a 315 W power limit while a backend is loaded. Each row has a second ID ending in `-uncensored`. The two variants share files on disk. The Glimmer variants also share one running process, so switching between them does not reload anything. Switching variants of Qwen4 or Swift restarts the backend, which takes about 13 seconds.
 
 | Standard ID | Runtime | Context including output | Uncensored add-on |
 | --- | --- | ---: | --- |
-| `muse-glimmer-1.5-30b` | QEngine 2.7.0 | 1,048,576 | Refusal-direction vector |
+| `muse-glimmer-1.5-30b` | QEngine 2.7.2 | 1,048,576 | Refusal-direction vector |
 | `qwen4-35b-a3b` | seppia 0.7.0 | 524,288 | Heretic v3 LoRA |
 | `swift-qwen4-35b-a3b` | seppia 0.7.0 | 524,288 | Swift Heretic LoRA |
 
@@ -12,7 +12,7 @@
 
 Follow the [Windows setup](../../README.md#set-up-another-pc) and [runtime requirements](../../README.md#runtime-dependencies). Use the [model catalog](../../models/models.json) for exact revisions and files.
 
-- **Glimmer.** Keep both `meta-models/Muse-Glimmer-1.5-30B-INT4` and its sibling `Muse-Glimmer-1.5-30B-INT4-assistant`. QEngine includes Python. The uncensored preset also needs the alesha-pro GGUF vector and [glimmer-uncensored.json](glimmer-uncensored.json).
+- **Glimmer.** Keep both `meta-models/Muse-Glimmer-1.5-30B-INT4` and its sibling `Muse-Glimmer-1.5-30B-INT4-assistant`. QEngine includes Python. The process always loads the alesha-pro GGUF vector described by [glimmer-uncensored.json](glimmer-uncensored.json); `setParamsByID` in the YAML applies it only to the `-uncensored` ID.
 - **Qwen4 and Swift.** Download both shards and the matching `mmproj-BF16.gguf` for each model. Use unsloth UD-IQ4_XS for Qwen4 and ukisai IQ4_XS for Swift. Both use the RadixArk DFlash 2 drafter. From the two OS-Software repositories download only the `lora/` files referenced in the YAML.
 - **Clients.** Use Chat Completions for compatibility across all six IDs. See [input formats](#input-formats-and-dependencies-2026-12-24) for protocol and media support.
 
@@ -354,7 +354,61 @@ Harness and results: `testing/glimmer/ctx1m/`.
 
 In use since 2026-12-24. All five presets answer and read a transparent WebP image, and switching, pausing, resuming and unloading work. Both profile YAMLs validate unchanged. Each preset here also declares `reasoning: true` and `reasoning_efforts` under `capabilities`, which 286 publishes in `/v1/models` (`none` only for the Qwen4 and Swift presets, because Glimmer cannot stop thinking). DeepSeek Harness does not read that list, so its levels are set in DSH itself. Check: `testing/qengine/levels.mjs`. The version is fixed in `app/main.cpp`, so the tray app was rebuilt and its lifecycle tests passed. New and useful here: pause and resume in the web interface (unloads the model and refuses requests with HTTP 503 until resumed) and timing per request on the Activity page. The previous tray app is in commit `e5eeeaf` and would need llama-swap 260 downloaded again.
 
+## QEngine 2.7.2 and one process for both Glimmer IDs (2026-12-29)
+
+`muse-glimmer-1.5-30b` and `muse-glimmer-1.5-30b-uncensored` now run on one QEngine 2.7.2 process, as the [shared guide](../../OPTIMIZATION.md#switch-between-standard-and-uncensored-variants-without-reloading) asks. The vector is always loaded. `setParamsByID` in the YAML sets `"steering"` to `false` for the standard ID and `true` for the uncensored one, creates the uncensored alias, and overrides any value a client sends.
+
+**Why 2.7.2.** It fixes Glimmer tool calls with an unknown or repeated parameter ([#228](https://github.com/bpx03/QEngine/issues/228)). Reproduced here with the parser alone: 2.7.0 put the extra parameter, tags included, into the value before it; 2.7.2 returns it under its own name. Speed and text are unchanged from 2.7.0: 12 of 12 greedy replies of up to 400 tokens are identical between the two versions, tested with and without the vector.
+
+Direct engine runs with the live settings, 350 W, 3 runs per speed case, same seeds:
+
+| | 2.7.0, no vector, pool 7 | 2.7.0, vector, pool 7 | 2.7.2, vector, pool 7 | 2.7.2, vector, pool 7, `QE_VRAM_NVML=0` | 2.7.2, vector, pool 6.5 |
+|---|---:|---:|---:|---:|---:|
+| Code / code with thinking, tok/s | 462 / 201 | 431 / 195 | 430 / 195 | 431 / 195 | 432 / 195 |
+| Prose / chat with thinking, tok/s | 128 / 160 | 130 / 160 | 130 / 160 | 130 / 160 | 130 / 160 |
+| One tool agent, 14 turns | 13.4 s | 14.9 s | 15.7 s | 14.6 s | 14.7 s |
+| Four tool agents, 8 turns each | 25.8 s | 25.9 s | 27.9 s | 26.1 s | 25.8 s |
+| Lowest free VRAM | 900 MiB | 1,091 MiB | 358 MiB | 523 MiB | 631 MiB |
+| Lowest free Windows commit | 0.3 GB | 0.3 GB | 0.4 GB | 2.7 GB | 2.7 GB |
+
+- **`GLIMMER_POOL_GB=6`, was 7.** 2.7.2 reserves memory for the vector's steps at the start, about 0.5 GB more than 2.7.0. With 7 GB it gave 0.4 GB of the pool back at the start. 6.5 GB started cleanly only when the desktop used little VRAM, and during a 1M chat free VRAM fell to 150 MiB while the pool shrank and grew between 5.4 and 6.3 GB. With 6 GB it recorded everything at the start, gave nothing back and kept at least 607 MiB free with a 125K chat, images and four agents. The pool holds 1.37M tokens for all chats instead of 1.61M; the rest is parked in RAM.
+- The standard ID loses no speed from the loaded vector (2.7.2, pool 6.5): code 461, code with thinking 200, prose 128, chat with thinking 159 tok/s; one agent 15.1 s, four agents 27.0 s.
+- **The drafter loss reported in [#239](https://github.com/bpx03/QEngine/issues/239)** (4090, Windows, 1M, vector) did not occur here in any run. Its workaround `QE_VRAM_NVML=0` changed nothing in speed, so it is not set. If Glimmer ever writes several times slower, look for `no drafter` in the llama-swap log.
+- One engine run per column, one after the other, so differences of a few percent are noise.
+- The free commit depends on how far Windows has already grown the page file, so compare that row with care.
+
+**Both IDs on one process, through llama-swap 286:**
+
+| | Before | Now |
+|---|---:|---:|
+| Glimmer, to uncensored / back | 14.9 / 14.7 s | 0.3 / 0.1 s |
+| Qwen4, to uncensored / back | 13.8 / 12.7 s | unchanged |
+| Swift, to uncensored / back | 12.6 / 12.7 s | unchanged |
+
+- Same process ID and one weight load after 50 alternating and mixed requests. Refused, 16 replies to 4 borderline requests per ID: standard 15, uncensored 0. A client sending the opposite `steering` value changes nothing. Chat Completions and the Anthropic protocol behave the same.
+- Cached chats are kept per variant: a 27K-token prompt read under one ID was read again under the other, and reused when returning to the first.
+- Both IDs passed every input format, tool call and JSON schema test that 2.7.0 passed, with the same limits (no AVIF, audio or `/v1/responses`). Thinking levels, broken-off and damaged requests were run on the uncensored ID, images in tool results and streaming on the standard one.
+- **Qwen4 and Swift stay on separate launches.** seppia 0.7.0 merges the LoRA into the weights while loading and cannot apply an adapter per request.
+
+One growing chat on the standard ID with the 6.5 GB pool, 350 W, all codes asked for at every step:
+
+| Prompt tokens | Codes found | Added read time | Writing tok/s |
+|---|---|---:|---:|
+| 125,116 | all 1 | 43 s | 180 |
+| 380,712 | all 2 | 150 s | 137 |
+| 638,854 | all 3 | 233 s | 134 |
+| 894,752 | all 4 | 313 s | 111 |
+| 1,029,380 | all 5 | 197 s | 111 |
+
+After four images and four agents on the uncensored ID the 1M chat was still there: 5/5 codes, first token after 0.6 s. Lowest free commit 0.3 GB while Windows grew the limit from 36.8 to 45.4 GB, as with 2.7.0. **Not tested:** the full 1M chat was not repeated at exactly 6 GB (it needs about 4.5 GB, and the pool was between 5.4 and 6.3 GB during the run above), nor with the uncensored ID.
+
+Removed on 2026-12-29 at the user's request, after all six IDs passed on port 8080: `runtimes/qengine-2.7.0-win-x64` (1.2 GB freed). Both Glimmer IDs loaded and answered again afterwards. These checks ran llama-swap directly at 350 W; a start through the tray with the 315 W limit was not tested with 2.7.2.
+
+Rollback: restore `llama-swap.yaml`, `runtimes/runtimes.json` and the README from commit `3bc9149`, then download QEngine 2.7.0 again from the URL and hash in that catalog. Harness and results: `testing/qengine272/`; config snapshot: `logs/2026-12-29-qengine272/`.
+
 ## Uncensored Glimmer (2026-12-25)
+
+Since 2026-12-29 this is no longer a preset of its own; see "QEngine 2.7.2 and one process for both Glimmer IDs". The findings about the vector still apply.
 
 Preset `muse-glimmer-1.5-30b-uncensored`. It runs the same Meta INT4 weights, drafter, engine and settings as `muse-glimmer-1.5-30b` and adds one 1.4 MB file: per-layer refusal directions that QEngine projects out of the model's activations while it runs (`QE_STEER`). No second copy of the weights is needed.
 

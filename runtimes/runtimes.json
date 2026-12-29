@@ -33,11 +33,11 @@
     },
     {
       "name": "qengine",
-      "version": "2.7.0",
-      "url": "https://github.com/bpx03/QEngine/releases/download/v2.7.0/QEngine-2.7.0-win-x64.zip",
-      "directory": "qengine-2.7.0-win-x64",
+      "version": "2.7.2",
+      "url": "https://github.com/bpx03/QEngine/releases/download/v2.7.2/QEngine-2.7.2-win-x64.zip",
+      "directory": "qengine-2.7.2-win-x64",
       "executable": "python/python.exe",
-      "sha256": "911bdcc7daee2559cf2f098216cdec4cdcce51d72d1125fd2e9270e5844f20f0"
+      "sha256": "91721778d80f7fb52f89137e013cf2a580d74ed57f2d60b22a38ce23ea16fd54"
     }
   ]
 }

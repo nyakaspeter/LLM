@@ -7,8 +7,6 @@ Run local models on Windows with a native tray launcher and llama-swap. This set
 | [RTX 3090 24 GB](profiles/rtx3090-24gb/OPTIMIZATION.md) | QEngine, 1M | seppia, 512K | 315 W |
 | [RTX 5090 32 GB](profiles/rtx5090-32gb/OPTIMIZATION.md) | Basalt, 1M | Basalt, 1M | 450 W |
 
-Both profiles offer standard and `-uncensored` variants that share base files on disk. The 5090 switches variants within a family without reloading. The 3090 currently restarts the backend when switching variants. Both run one model family at a time.
-
 ## Set up another PC
 
 For a new configuration, open the clone with an assistant and use this prompt:
@@ -45,7 +43,7 @@ List the available IDs with `(Invoke-RestMethod http://127.0.0.1:8080/v1/models)
 | Runtime | Windows requirements | Additional dependencies | Limitations |
 |---|---|---|---|
 | Basalt 0.12.0 | NVIDIA Blackwell with CUDA 13 driver | cuBLAS 13.4 DLLs in `bin/`, private Python 3.13 environment from Basalt's `uv.lock` | Video requires optional FFmpeg DLLs |
-| QEngine 2.7.0 | NVIDIA driver with CUDA 13.1 or newer, Visual C++ x64 Redistributable | Python is bundled. AV1 video needs FFmpeg | No AVIF, audio or `/v1/responses` |
+| QEngine 2.7.2 | NVIDIA driver with CUDA 13.1 or newer, Visual C++ x64 Redistributable | Python is bundled. AV1 video needs FFmpeg | No AVIF, audio or `/v1/responses` |
 | seppia 0.7.0 | NVIDIA driver with CUDA 13, Visual C++ x64 Redistributable | WebP and JSON schema support are built in | No HTTPS image links, AVIF, video or audio |
 | llama-swap 286 and `LLM Server.exe` | NVIDIA driver with `nvidia-smi` for detection and power control | None | One GPU per profile |
 
