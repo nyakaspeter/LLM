@@ -36,9 +36,9 @@ Everything a runtime needs besides its own files. Downloadable helpers go in `ru
 
 | Runtime | Needed from Windows | Separate helper | Cannot do |
 |---|---|---|---|
+| Basalt 0.12.0 | NVIDIA Blackwell with CUDA 13 driver | cuBLAS 13.4 DLLs in `bin/`, private Python 3.13 environment from Basalt's `uv.lock` | Video requires optional FFmpeg DLLs |
 | QEngine 2.7.0 | NVIDIA driver with CUDA 13.1 or newer; Visual C++ x64 Redistributable (`MSVCP140.dll` is not in the zip) | none; Python, WebP and video support are included. Only AV1 video needs ffmpeg | AVIF, audio, `/v1/responses` |
 | seppia 0.7.0 | NVIDIA driver with CUDA 13; Visual C++ x64 Redistributable | none; WebP and JSON-schema support are built in | `https` image links (added in 0.8.0); see the profile notes for formats |
-| ninfer-windows 0.9.1 | NVIDIA driver | none; its README says the zip includes FFmpeg, libcurl, zlib and the Visual C++ runtime | not tested here |
 | llama-swap, `LLM Server.exe` | `nvidia-smi` (comes with the driver) for the GPU power limit | none | |
 
 On a new PC, install the Visual C++ runtime with `winget install Microsoft.VCRedist.2015+.x64`.

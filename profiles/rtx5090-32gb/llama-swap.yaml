@@ -1,56 +1,30 @@
-# Portable llama-swap v260 + NInfer Windows 0.9.1.
-# Two models, one loaded at a time. Context includes input and output.
+# Both aliases use a single Basalt engine and one set of GPU weights.
 healthCheckTimeout: 300
 logLevel: info
 logToStdout: both
 captureBuffer: 0
-globalTTL: 3600 # Unload models after one hour idle.
-unloadTimeout: 10
+globalTTL: 3600
+unloadTimeout: 20
 sendLoadingState: false
 startPort: 5800
+includeAliasesInList: true
 models:
-  'qwen3.8-27b':
-    name: 'Qwen3.8 27B'
+  "muse-glimmer-1.5-30b":
+    aliases: ["muse-glimmer-1.5-30b-uncensored"]
     cmd: >-
-      ./runtimes/ninfer-windows-0.9.1-win64-cuda131/ninfer-serve.exe ./models/cometkim/Qwen3.8-27B-nvfp4qat-NInfer/qwen3_8_27b_nvfp4qat.ninfer --host 127.0.0.1 --port ${PORT} --model-id qwen3.8-27b --max-context 262144 --kv-capacity 262144 --kv-dtype fp8 --max-concurrency 1 --prefill-chunk 8192 --spec dflash2 --draft-tokens 11 --vision --preserve-thinking --default-max-tokens 32768 --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --frequency-penalty 0.0 --device-state-slots 0 --host-state-slots 1 --host-kv-mib 256 --max-shared-prefixes 7 --max-private-continuations 8 --max-long-anchors-per-continuation 4 --pending-timeout-ms 600000 --media-cache-mib 256 --media-live-mib 512 --request-log-jsonl ./profiles/rtx5090-32gb/logs/qwen3.8-27b-requests.jsonl --lm-head-draft
+      ./runtimes/basalt-v0.12.0-windows-x64/bin/basalt.exe serve --config ./profiles/rtx5090-32gb/glimmer.json --port ${PORT}
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /v1/models
+    concurrencyLimit: 1
     capabilities:
       in: [text, image]
       out: [text]
       tools: true
-      context: 262144
+      context: 1048576
+      reasoning: true
+      reasoning_efforts: [low, medium, high, xhigh]
       disableAuto: true
     metadata:
-      contextWindow: 262144
-      maxTokens: 32768
-      kv: 'fp8'
-      speculation: 'dflash2'
-  'swift-1.5':
-    name: 'Swift 1.5'
-    cmd: >-
-      ./runtimes/ninfer-windows-0.9.1-win64-cuda131/ninfer-serve.exe ./models/CaptainArni/Swift-1.5-Qwen3.8-27B-NInfer/qwen3_8_27b_nvfp4swift15.ninfer --host 127.0.0.1 --port ${PORT} --model-id swift-1.5 --max-context 262144 --kv-capacity 262144 --kv-dtype fp8 --max-concurrency 1 --prefill-chunk 4096 --spec dflash2 --draft-tokens 9 --vision --preserve-thinking --default-max-tokens 32768 --temperature 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --frequency-penalty 0.0 --device-state-slots 0 --host-state-slots 1 --host-kv-mib 256 --max-shared-prefixes 7 --max-private-continuations 8 --max-long-anchors-per-continuation 4 --pending-timeout-ms 600000 --media-cache-mib 256 --media-live-mib 512 --request-log-jsonl ./profiles/rtx5090-32gb/logs/swift-1.5-requests.jsonl
-    proxy: http://127.0.0.1:${PORT}
-    checkEndpoint: /v1/models
-    capabilities:
-      in: [text, image]
-      out: [text]
-      tools: true
-      context: 262144
-      disableAuto: true
-    metadata:
-      contextWindow: 262144
-      maxTokens: 32768
-      kv: 'fp8'
-      speculation: 'dflash2'
-routing:
-  router:
-    use: group
-    settings:
-      groups:
-        single-gpu:
-          swap: true
-          exclusive: true
-          members:
-            - 'qwen3.8-27b'
-            - 'swift-1.5'
+      contextWindow: 1048576
+      kv: "int8"
+      speculation: "DFlash 2"

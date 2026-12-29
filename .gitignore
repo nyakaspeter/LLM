@@ -5,6 +5,7 @@
 /profiles/CURRENT
 /.downloads/
 /profiles/*/logs/
+/profiles/*/*.totals*.json
 /profiles/*/testing/
 *.tmp
 /app/build/
