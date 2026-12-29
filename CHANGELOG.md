@@ -1,5 +1,13 @@
 # Changelog
 
+Entries are listed oldest first. When preparing a release:
+
+- Finalize the commits being released. Use `git log --reverse --format="%as %h %s"` to check dates and hashes.
+- Add one entry per significant change with its commit hash, date and affected PCs. Record only changes with known commit hashes.
+- Give enough detail to migrate from the previous release. Include old and new paths, model IDs or settings where they changed. Explain which files to reuse, which downloads are superseded and what to verify before removing obsolete files.
+- Keep general setup instructions in the [README](README.md) and tuning details in the optimization guides.
+- Commit the changelog separately before publishing, with the user's authorization. The changelog-only commit needs no entry of its own.
+
 ## 2026-10-02
 
 ### `fccb895` · RTX 5090 · Initial server

@@ -18,7 +18,7 @@ The build embeds the icons in the root `LLM Server.exe`. Include the rebuilt exe
 
 ## Behavior
 
-- The launcher selects the unique profile matching NVIDIA GPU 0 by full name in `profiles/profiles.json`. Use `--profile <id>` to select explicitly. Detection errors, missing matches and ambiguous matches stop automatic startup. Each entry supplies a relative YAML path and optional `power_limit_watts`.
+- The launcher selects the unique profile matching NVIDIA GPU 0 by full name in `profiles/profiles.json`. Use `--profile <id>` to select explicitly; this leaves GPU numbering unchanged. Detection errors, missing matches and ambiguous matches stop automatic startup. Each entry supplies a relative YAML path and optional `power_limit_watts`.
 - The router starts suspended, is assigned to a kill-on-close job, and resumes only after ownership is established. Its descendants are cleaned up if the tray crashes.
 - API calls run on a worker thread; menus remain responsive. Backend readiness supplies the display name and Unload availability.
 - Teal indicates a ready server with no model loaded. Amber indicates a loaded model. Muted teal indicates startup, shutdown or temporary API failure. Red indicates startup or worker failure.

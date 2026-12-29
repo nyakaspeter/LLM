@@ -40,14 +40,14 @@ List the available IDs with `(Invoke-RestMethod http://127.0.0.1:8080/v1/models)
 
 ## Runtime dependencies
 
-| Runtime | Windows requirements | Additional dependencies | Limitations |
-|---|---|---|---|
-| Basalt 0.12.0 | NVIDIA Blackwell with CUDA 13 driver | cuBLAS 13.4 DLLs in `bin/`, private Python 3.13 environment from Basalt's `uv.lock` | Video requires optional FFmpeg DLLs |
-| QEngine 2.7.2 | NVIDIA driver with CUDA 13.1 or newer, Visual C++ x64 Redistributable | Python is bundled. AV1 video needs FFmpeg | No AVIF, audio or `/v1/responses` |
-| seppia 0.7.0 | NVIDIA driver with CUDA 13, Visual C++ x64 Redistributable | WebP and JSON schema support are built in | No HTTPS image links, AVIF, video or audio |
-| llama-swap 286 and `LLM Server.exe` | NVIDIA driver with `nvidia-smi` for detection and power control | None | One GPU per profile |
+| Runtime | Windows requirements | Additional dependencies |
+|---|---|---|
+| Basalt 0.12.0 | NVIDIA Blackwell with CUDA 13 driver | cuBLAS 13.4 DLLs in `bin/`, private Python 3.13 environment from Basalt's `uv.lock`. Video needs FFmpeg DLLs |
+| QEngine 2.7.2 | NVIDIA driver with CUDA 13.1 or newer, Visual C++ x64 Redistributable | Python is bundled. AV1 video needs FFmpeg |
+| seppia 0.7.0 | NVIDIA driver with CUDA 13, Visual C++ x64 Redistributable | None |
+| llama-swap 286 and `LLM Server.exe` | NVIDIA driver with `nvidia-smi` for detection and power control | None |
 
-Install the Visual C++ runtime if needed with `winget install Microsoft.VCRedist.2015+.x64`. Test the formats your client actually sends, including transparent WebP after image conversion.
+Install the Visual C++ runtime if needed with `winget install Microsoft.VCRedist.2015+.x64`. Supported image and video formats are in the profile notes.
 
 ## Update an existing PC
 
@@ -65,17 +65,11 @@ For an existing installation, give the assistant this prompt:
 - [profiles/profiles.json](profiles/profiles.json) maps each profile ID to a folder, `display_name`, `gpu_name`, a YAML `config` path relative to `profiles/` and an optional `power_limit_watts`. Omit the limit to leave power unchanged. The tray falls back to the ID if the display name is absent.
 - `profiles/<id>/llama-swap.yaml` defines presets and launch commands relative to the repository root. Basalt resolves model and adapter paths relative to its JSON files. Keep hardware-specific findings in the profile's `OPTIMIZATION.md`.
 - `profiles/<id>/testing/` and `profiles/<id>/logs/` are ignored. Keep test harnesses, private prompts, raw results and backups there.
-- The model and runtime catalogs hold download locations, revisions or versions, filenames, sizes where available, installation paths and hashes. Keep different runtime versions in separate directories. Preserve verified artifacts until replacements pass validation. License terms apply to downloads and redistribution.
+- The [model](models/models.json) and [runtime](runtimes/runtimes.json) catalogs pin every download with its version, path and hash. Each runtime version has its own directory. License terms apply to downloads and redistribution.
 - [app/README.md](app/README.md) covers building and testing the native launcher. Its source, build scripts and icons live in `app/`.
 
-Automatic selection requires one matching GPU name, ignoring case. If detection fails or the match is missing or ambiguous, the launcher exits before starting the router or power helper. Correct the registry or explicitly select a compatible profile with `& '.\LLM Server.exe' --profile rtx5090-32gb`. This override leaves GPU numbering unchanged.
+If the launcher finds no matching profile, fix the registry or choose one with `& '.\LLM Server.exe' --profile rtx5090-32gb`.
 
-## Optimize and record a release
+## Optimize
 
-Follow the [shared optimization procedure](OPTIMIZATION.md). Keep changes scoped to the target PC and leave them available for review. Only commit or push when explicitly requested.
-
-When preparing a release, first finalize the commits being released. Use `git log --reverse --format="%as %h %s"` to check dates and hashes. Add one [changelog](CHANGELOG.md) entry per significant change with its commit hash, date and affected PCs.
-
-Give enough detail to migrate from the previous release. Include old and new paths, model IDs or settings where they changed. Explain which files to reuse, which downloads are superseded and what to verify before removing obsolete files. Keep general setup instructions here and tuning details in the optimization guides.
-
-Record only changes with known commit hashes. Commit the changelog separately before publishing, with the user's authorization. The changelog-only commit needs no entry of its own.
+Follow the [shared optimization procedure](OPTIMIZATION.md). Standing rules for assistants are in [AGENTS.md](AGENTS.md). Release rules are at the top of the [changelog](CHANGELOG.md).
