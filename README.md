@@ -1,13 +1,38 @@
 # Local LLM server
 
-Run local models on Windows with a native tray launcher and llama-swap. This setup targets **single-GPU inference**. The launcher selects a profile using the full name of NVIDIA GPU 0.
+Run local models on Windows with a **single NVIDIA GPU**, a native tray launcher and llama-swap.
 
-| Profile and setup notes | Glimmer 1.5 | Qwen4 and Swift Qwen4 | Loaded power limit |
-| --- | --- | --- | ---: |
-| [RTX 3090 24 GB](profiles/rtx3090-24gb/OPTIMIZATION.md) | QEngine, 1M | seppia, 512K | 315 W |
-| [RTX 5090 32 GB](profiles/rtx5090-32gb/OPTIMIZATION.md) | Basalt, 1M | Basalt, 1M | 450 W |
+## Configured profiles
+
+These profiles were optimized for PCs with **at least 32 GB of system RAM**.
+
+### [RTX 3090 24 GB](profiles/rtx3090-24gb/OPTIMIZATION.md) (315 W power limit)
+
+| Model | Engine | Context | KV cache |
+| --- | --- | ---: | --- |
+| Glimmer 1.5 (INT4) | QEngine 2.7.2 | 1M | 4-bit |
+| Qwen4 (UD-IQ4_XS) | seppia 0.7.0 | 512K | seal4 |
+| Swift Qwen4 (IQ4_XS) | seppia 0.7.0 | 512K | seal4 |
+
+### [RTX 4090 24 GB](profiles/rtx4090-24gb/OPTIMIZATION.md) (350 W power limit)
+
+| Model | Engine | Context | KV cache |
+| --- | --- | ---: | --- |
+| Glimmer 1.5 (INT4) | QEngine 2.7.2 | 1M | 4-bit |
+| Qwen4 (UD-IQ4_XS) | seppia 0.7.0 | 512K | seal4 |
+| Swift Qwen4 (IQ4_XS) | seppia 0.7.0 | 512K | seal4 |
+
+### [RTX 5090 32 GB](profiles/rtx5090-32gb/OPTIMIZATION.md) (450 W power limit)
+
+| Model | Engine | Context | KV cache |
+| --- | --- | ---: | --- |
+| Glimmer 1.5 (NVFP4) | Basalt 0.12.0 | 1M | INT8 |
+| Qwen4 (NVFP4) | Basalt 0.12.0 | 1M | NVFP4 |
+| Swift Qwen4 (NVFP4) | Basalt 0.12.0 | 1M | NVFP4 |
 
 ## Set up another PC
+
+The launcher uses `nvidia-smi` to identify GPU 0 by its full name, select the matching profile and manage power limits.
 
 For a new configuration, open the clone with an assistant and use this prompt:
 
@@ -21,7 +46,7 @@ To reproduce an existing profile, run commands from the repository root in Power
 4. Validate the selected profile, then start the server. The smoke test uses automatic GPU detection and checks the launcher and icons without loading weights.
 
 ```powershell
-$profileId = 'rtx5090-32gb'  # or 'rtx3090-24gb'
+$profileId = 'rtx5090-32gb'  # or 'rtx4090-24gb' or 'rtx3090-24gb'
 $config = (Get-Content -Raw ./profiles/profiles.json | ConvertFrom-Json).profiles.$profileId.config
 & ./runtimes/llama-swap-286-windows-amd64/llama-swap.exe -validate -config "./profiles/$config"
 & '.\LLM Server.exe' --smoke-test

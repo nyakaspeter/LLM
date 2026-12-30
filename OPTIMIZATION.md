@@ -2,6 +2,52 @@
 
 The Windows launcher matches NVIDIA GPU 0 to a profile. Size each configuration for one card and measure it with the desktop and usual background applications running.
 
+## Optimization priorities
+
+Require stability under the intended workload. Use the following order to choose among stable configurations, taking the user's recorded requirements for the model and PC into account.
+
+1. **Model quality.** Prefer the strongest model for the workload. Check accuracy before accepting more aggressive weight or KV quantization.
+2. **Usable context.** Always aim for at least 256K tokens. Prefer 512K or 1M when the model supports it and the larger window does not significantly reduce performance or answer quality. Count both input and output.
+3. **Feature completeness.** Preserve required capabilities, including vision, tools, reasoning, structured output and uncensored variants where applicable.
+4. **Inference speed.** Optimize cold prefill, sustained decode and end-to-end latency at typical prompt lengths and near the selected context limit.
+5. **Power efficiency.** Improve tokens per joule without a significant performance loss.
+6. **Convenience.** Favor instant variant switching, shorter load times and lower disk usage when higher priorities are comparable.
+
+### Decision rules
+
+- Maintain one active configuration per GPU profile. Do not create alternative speed, quality or context presets unless explicitly requested. Keep experimental configurations in the profile's ignored `testing/` directory.
+- Assume no other GPU-heavy application runs alongside inference unless the user says otherwise. Keep the desktop and usual background applications running.
+- Check recorded preferences and benchmark proven configurations from comparable PCs before accepting a regression. Investigate GPU-specific runtimes and community forks alongside official builds.
+- Compare the same prompts at common depths, then test near each finalist's limit with room for output. Include follow-up latency and answer quality. Choose the window whose extra capacity is worth its measured cost for the workload.
+- Use measured stability to judge VRAM headroom. A small margin is acceptable if loading, long prompts, generation, vision and switching remain reliable. Avoid arbitrary free-VRAM thresholds.
+- Explain significant tradeoffs to the user before choosing a default. Never silently reduce context, quality or features. If the target is out of reach, report what failed and discuss alternatives before lowering it. Record the decision and evidence in the PC's profile.
+
+## Agentic performance targets
+
+Use these as guidelines for one interactive coding agent. When representative tasks are available, use end-to-end time to complete them correctly as the deciding performance metric. Include reasoning, tool calls, retries and follow-ups. Keep tool workloads comparable and report tool execution time separately.
+
+| Metric | Acceptable | Preferred |
+| --- | ---: | ---: |
+| Sustained decode at typical context | 150 tokens/s | 250+ tokens/s |
+| Cold prefill | 5,000 tokens/s | 10,000+ tokens/s |
+| Time to first token on a cached follow-up | Under 2 s | Under 0.5 s |
+| Sustained decode near the context limit | 100 tokens/s | 200+ tokens/s |
+| Prefix cache reuse | Reliable across turns | Nearly all eligible tokens reused |
+
+For typical decode, below 50 tokens/s is too slow for frequent interactive use. Allow 50–100 for demanding reasoning models. Around 100–150 is usable, 150–250 good, 250–350 very good and 350–500 excellent. Expect diminishing returns above 500. Accept lower speeds when a substantially more capable model improves task outcomes.
+
+Once sustained decode reaches 250 tokens/s, favor quality, usable context and reliable caching over further speed gains. With comparable quality and features, prefer 512K at 350 tokens/s over 256K at 500 or 1M at 100. Prefer 1M at 280 over 512K at 350 if follow-ups remain fast. At the same context, reliable caching at 250 can beat repeated prompt processing at 400.
+
+## Plan test rounds
+
+Before testing, give the user an estimated total duration including downloads, setup, model loads, switches and likely retries. If the estimate changes substantially, give an updated estimate. There is no fixed time limit or duration-based approval step. Keep routine checks focused and reuse reliable results.
+
+1. **Check the change.** Reuse comparable results from the same PC. For documentation edits, check the diff and relevant links. For a small preset change, validate the config and test only the affected behavior.
+2. **Screen candidates.** Compare the baseline with the most promising challenger. Use a short warmup, a representative prompt and a follow-up that appends a tool result to an unchanged prefix. Check correctness, latency, cache reuse and memory. Stop early on clear failures.
+3. **Verify finalists.** Reserve repeated trials, near-limit retrieval, sustained generation and broader feature checks for viable finalists. Run only the relevant parts of the procedures below. Schedule extensive tuning, adapter comparisons and power sweeps separately when justified.
+
+Record what was measured, reused or skipped. A short screening run cannot validate a full context window. If a required check cannot run, keep the current configuration and document what remains unverified.
+
 ## Select for the PC and workload
 
 Record the OS, CPU, GPU name, driver, total and available VRAM, system RAM and storage. Establish the intended tasks, languages, tools, vision needs, reasoning modes, latency and context target. Check current model cards, quality evaluations, backend support and measurements on comparable hardware. Shortlist candidates by answer quality, cold prefill, sustained decode, end-to-end latency and memory headroom.

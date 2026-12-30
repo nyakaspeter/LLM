@@ -1,0 +1,25 @@
+{
+  "name": "glimmer_refusal",
+  "kind": "activation-steering-vector",
+  "description": "Refusal directions for Muse Glimmer 1.5 30B: one direction per layer (1-51), projected out of the residual stream while the stock INT4 weights run, so the model declines far fewer requests. This removes a safety behaviour; you are responsible for what the model writes with it on.",
+  "mode": "project",
+  "dir": "per-layer",
+  "scale": 1.0,
+  "layer_range": [1, 51],
+  "vector_file": "Muse-Glimmer-1.5-30B-refusal-direction.gguf",
+  "vector_file_sha256": "9665431790c4797100c66a4c48a0e548ee8cb06e43db078e3841bfbdd9d165fe",
+  "hidden_size": 6656,
+  "dtype": "fp32",
+  "direction": "Per-layer unit difference of means (harmful minus harmless), orthogonalized to the layer's mean harmless state, averaged between the last prompt token (effort low, high, xhigh) and the end of thinking (xhigh); measured by its publisher on Meta's INT4 Q4_K GGUF",
+  "provenance": "https://huggingface.co/alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction (revision d2a2f6e4), file unchanged; this sidecar was written for the local QEngine preset",
+  "credit": "alesha-pro",
+  "license": "Apache 2.0",
+  "compatibility": {
+    "model": ["Muse-Glimmer-1.5-30B-INT4"],
+    "hidden_size": 6656
+  },
+  "effects": {
+    "intended": "far fewer refusals",
+    "side_effects": "slight shift of predictions on ordinary text (publisher: mean KLD about 0.01), a little lower draft acceptance"
+  }
+}

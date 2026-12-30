@@ -6,6 +6,6 @@ This repo runs local models on single-GPU Windows PCs. Each PC has its own profi
 - **Updating a PC.** Follow [Update an existing PC](README.md#update-an-existing-pc) and the matching [changelog](CHANGELOG.md) entries.
 - **Launcher.** Read [app/README.md](app/README.md) before changing anything in `app/`.
 - **Scope.** Change only the profile of the PC you are on. Leave edits uncommitted for review. Only commit or push when explicitly requested.
-- **Long checks.** Ask before running a check that takes more than about 15 minutes. After a small change, run a short check and write down what was not repeated.
+- **Test estimates.** Before testing, tell the user how long the planned round is likely to take, including downloads and setup. No time limit or separate approval applies based on duration alone. After a small change, run a short check and write down what was not repeated.
 - **Test files.** Keep harnesses, private prompts, raw results and backups in the profile's ignored `testing/` and `logs/` folders.
 - **Documentation.** Keep the main README general. Profile details, measurements and engine limits belong in the profile's `OPTIMIZATION.md`.
