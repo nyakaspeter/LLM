@@ -18,23 +18,30 @@ The build embeds the icons in the root `LLM Server.exe`. Include the rebuilt exe
 
 ## Behavior
 
-- The launcher selects the unique profile matching NVIDIA GPU 0 by full name in `profiles/profiles.json`. Use `--profile <id>` to select explicitly; this leaves GPU numbering unchanged. Detection errors, missing matches and ambiguous matches stop automatic startup. Each entry supplies a relative YAML path and optional `power_limit_watts`.
-- The router starts suspended, is assigned to a kill-on-close job, and resumes only after ownership is established. Its descendants are cleaned up if the tray crashes.
-- API calls run on a worker thread; menus remain responsive. Backend readiness supplies the display name and Unload availability.
-- Teal indicates a ready server with no model loaded. Amber indicates a loaded model. Muted teal indicates startup, shutdown or temporary API failure. Red indicates startup or worker failure.
-- The tray listens to llama-swap v286's loopback `/api/events` stream. It tracks active request IDs via snapshots, upserts and removals. Activity can include queueing and loading before prefill. The lights stop after the last request or on disconnection. The next snapshot restores activity after reconnecting.
-- `tray-pulse.h` builds 30 frames in memory from the embedded amber icon. Only active requests run the 60 ms animation timer. The `processing` field in the local status JSON follows activity without logging individual frames.
-- GPU power changes follow configured backend process lifetime, including startup/loading. Limits are restored on unload, idle eviction, normal exit and owner crash. Power tuning is skipped, with the reason in `logs/native-tray.log`, when no installed GPU has the configured `gpu_name` or the card does not support the wattage. The full name must match, ignoring case; if several GPUs match, the first one listed by nvidia-smi is used.
-- The elevated helper validates the requested power against bounds reported by nvidia-smi. It cannot execute arbitrary command strings. It monitors its owner and retains the pre-load limit for restoration.
-- Power readings come from nvidia-smi, updated every three seconds while a model backend runs and about ten seconds while idle.
-- Startup uses a shortcut to the actual executable, with FileDescription/ProductName `LLM Server`. The old repository script shortcut is migrated if present.
-- `--exit` requests normal shutdown of the instance for that root; `--unload` invokes the same unload command as the menu.
+- **Profile selection.** The launcher selects the unique profile matching NVIDIA GPU 0 by full name in `profiles/profiles.json`. Use `--profile <id>` to select explicitly; this leaves GPU numbering unchanged. Detection errors, missing matches and ambiguous matches stop automatic startup. Each entry supplies a relative YAML path and optional `power_limit_watts`.
+- **Process ownership.** The router starts suspended, is assigned to a kill-on-close job, and resumes only after ownership is established. Its descendants are cleaned up if the tray crashes.
+- **Responsiveness.** API calls run on a worker thread; menus remain responsive. Backend readiness supplies the display name and Unload availability.
+- **Status colors.** Teal indicates a ready server with no model loaded. Amber indicates a loaded model. Muted teal indicates startup, shutdown or temporary API failure. Red indicates startup or worker failure.
+- **Activity.** The tray listens to llama-swap v286's loopback `/api/events` stream. It tracks active request IDs via snapshots, upserts and removals. Activity can include queueing and loading before prefill. The lights stop after the last request or on disconnection. The next snapshot restores activity after reconnecting.
+- **Animation.** `tray-pulse.h` builds 30 frames in memory from the embedded amber icon. Only active requests run the 60 ms animation timer. The `processing` field in the local status JSON follows activity without logging individual frames.
+- **Power limits.** GPU power changes follow configured backend process lifetime, including startup/loading. Limits are restored on unload, idle eviction, normal exit and owner crash. Power tuning is skipped, with the reason in `logs/native-tray.log`, when no installed GPU has the configured `gpu_name` or the card does not support the wattage. The full name must match, ignoring case; if several GPUs match, the first one listed by nvidia-smi is used.
+- **Elevated helper.** The elevated helper validates the requested power against bounds reported by nvidia-smi. It cannot execute arbitrary command strings. It monitors its owner and retains the pre-load limit for restoration.
+- **Power readings.** Power readings come from nvidia-smi, updated every three seconds while a model backend runs and about ten seconds while idle.
+- **Startup shortcut.** Startup uses a shortcut to the actual executable, with FileDescription/ProductName `LLM Server`. The old repository script shortcut is migrated if present.
+- **Commands.** `--exit` requests normal shutdown of the instance for that root; `--unload` invokes the same unload command as the menu.
 
 ## Validation
 
 `LLM Server.exe --smoke-test` validates profile parsing and embedded icons and writes `logs/native-smoke-test.json` without starting the server or changing startup settings.
 
-For lifecycle tests, build `app/tests/mock-backend.cpp` into `app/build/mock-backend.exe` using the same Zig C++ toolchain (`-target x86_64-windows-gnu -lws2_32`). Run `app/tests/Test-Lifecycle.ps1`. It uses an isolated profile, port 18080, and a dummy backend instead of model weights. `-WithPower` additionally tests the detected profile's wattage and restoration; `-SkipPower Model`, `Range` or `Disabled` tests that the server still starts with an explicit override when the GPU model does not match, the wattage is unsupported or the limit is turned off; `-Crash` tests owner-crash cleanup. `-Port` selects another port, so tests that do not change the power limit can run in parallel. Power tests require an idle GPU. They compare the restored limit with the value read before startup. These switches are for local testing, not production profile selection.
+For lifecycle tests, build `app/tests/mock-backend.cpp` into `app/build/mock-backend.exe` using the same Zig C++ toolchain (`-target x86_64-windows-gnu -lws2_32`). Run `app/tests/Test-Lifecycle.ps1`. It uses an isolated profile, port 18080, and a dummy backend instead of model weights.
+
+- `-WithPower` additionally tests the detected profile's wattage and restoration.
+- `-SkipPower Model`, `Range` or `Disabled` tests that the server still starts with an explicit override when the GPU model does not match, the wattage is unsupported or the limit is turned off.
+- `-Crash` tests owner-crash cleanup.
+- `-Port` selects another port, so tests that do not change the power limit can run in parallel.
+
+Power tests require an idle GPU. They compare the restored limit with the value read before startup. These switches are for local testing, not production profile selection.
 
 `--root <directory> --port <number>` selects an isolated root/port for tests. `--monitor` monitors an existing server without claiming its processes or power settings.
 

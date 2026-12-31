@@ -100,12 +100,23 @@ Integrate sampled GPU power over elapsed time to get joules. For each phase, div
 
 ## Verify and record
 
-1. Validate the final YAML and backend configs. Check [runtime dependencies](README.md#runtime-dependencies) and update the table and catalog for any new helpers. Match the advertised context, output limits and capabilities to the tested settings.
+1. Validate the final YAML and backend configs. Check the runtime dependencies in the profile's notes and the [shared ones](README.md#runtime-dependencies). Update the matching table and the catalog for any new helpers. Match the advertised context, output limits and capabilities to the tested settings.
 2. Test each client-facing ID through llama-swap. Check representative answers, streaming, reasoning, tool calls, JSON schema and the input formats clients use. Include PNG, JPEG, GIF, transparent WebP, image URLs and video where supported. Document unsupported inputs.
 3. Test retrieval at several depths near the context limit using the model's tokenizer. Reserve output space and measure sustained generation afterward. State which variants were tested and avoid generalizing from retrieval alone.
 4. Test switching, unload, reload and power restoration. Use `globalTTL: 3600` for one-hour idle unloading and check per-model overrides. Measure idle power before and after unload if energy savings matter.
-5. Keep hashes, commands, raw prompts, outputs, failure logs and rollback paths in the local run folder. Summarize candidate results, repeated-run spread, quality checks, limitations and memory headroom in the profile's `OPTIMIZATION.md`.
+5. Keep hashes, commands, raw prompts, outputs, failure logs and rollback paths in the local run folder. Summarize candidate results, repeated-run spread, quality checks, limitations and memory headroom in the profile's `PROFILE.md`.
 6. If verification fails, restore the working baseline and keep the evidence. Otherwise update the profile's YAML, backend configs and [registry entry](profiles/profiles.json). Preserve IDs for retained models and give replacements accurate names.
+
+### Profile notes layout
+
+Use the same structure in every profile's `PROFILE.md`:
+
+1. **Title and introduction.** `# Single <GPU> <VRAM> inference on Windows` and a few sentences, including the system RAM the profile was optimized for.
+2. **Current setup.** One table with model ID, runtime, weights, KV cache, context and uncensored add-on, followed by short notes on variants, power and the API.
+3. **Reproduce the installation.** Files, runtimes and settings needed to rebuild the profile, with a **Runtime dependencies** table for its engines.
+4. **Test notes.** One section per test round, oldest first, with the date in the heading as `## Topic (YYYY-MM-DD)`. Move retired setups to a collapsed section at the end.
+
+Write each paragraph on one line. Update the current setup whenever a new test round changes it.
 
 ## Clean up unused models and runtimes
 

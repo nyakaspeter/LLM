@@ -1,16 +1,22 @@
-# RTX 4090 24 GB on Windows
+# Single RTX 4090 24 GB inference on Windows
 
-Double-click **LLM Server.exe** in the repository root. The [active profile](llama-swap.yaml) keeps the six client IDs used by the 5090. Use Chat Completions at `http://127.0.0.1:8080/v1`. The router runs one backend at a time and unloads idle models after one hour. The launcher requests 350 W while a backend is loaded and restores the previous limit on unload or exit. Allow the Windows elevation prompt for power control.
+This profile runs one backend at a time through llama-swap 286, using the [active presets](llama-swap.yaml). It keeps the six client IDs used by the 5090. It was optimized for PCs with **32 GB of system RAM**.
 
-| Standard ID | Runtime | Weights and KV cache | Context including output |
-| --- | --- | --- | ---: |
-| `muse-glimmer-1.5-30b` | [QEngine 2.7.2](https://github.com/bpx03/QEngine/releases/tag/v2.7.2) | INT4, 4-bit KV | 1,048,576 |
-| `qwen4-35b-a3b` | [seppia 0.7.0](https://github.com/sfumato-ai/seppia/releases/tag/v0.7.0) | UD-IQ4_XS, seal4 | 524,288 |
-| `swift-qwen4-35b-a3b` | seppia 0.7.0 | IQ4_XS, seal4 | 524,288 |
+## Current setup
 
-Append `-uncensored` to select the paired variant. Glimmer switches steering inside one process. Qwen4 and Swift each share base files with their own variant on disk. Switching either pair reloads seppia to apply or remove its LoRA. Allow time for loading. Context includes templates, images, reasoning and output.
+| Model ID | Runtime | Weights | KV cache | Context | Uncensored add-on |
+| --- | --- | --- | --- | ---: | --- |
+| `muse-glimmer-1.5-30b` | [QEngine 2.7.2](https://github.com/bpx03/QEngine/releases/tag/v2.7.2) | INT4 | 4-bit | 1,048,576 | Refusal-direction vector |
+| `qwen4-35b-a3b` | [seppia 0.7.0](https://github.com/sfumato-ai/seppia/releases/tag/v0.7.0) | UD-IQ4_XS | seal4 | 524,288 | Heretic v3 LoRA |
+| `swift-qwen4-35b-a3b` | seppia 0.7.0 | IQ4_XS | seal4 | 524,288 | Swift Heretic LoRA |
 
-All four Qwen IDs passed retrieval at 515,174 input tokens. Leave GPU-heavy applications closed for long sessions. Free VRAM fell to 112 MiB in testing. See the [512K comparison](#higher-context-comparison-2026-12-30) for performance and memory measurements.
+Context includes templates, images, reasoning and output.
+
+- **Uncensored variants.** Append `-uncensored` to a model ID. Glimmer switches steering inside one process. Qwen4 and Swift each share base files with their own variant on disk. Switching either pair reloads seppia to apply or remove its LoRA. Allow time for loading.
+- **Power.** The launcher requests 350 W while a backend is loaded and restores the previous limit on unload or exit. Allow the Windows elevation prompt for power control. See the [power sweep](#power-sweep).
+- **Memory.** All four Qwen IDs passed retrieval at 515,174 input tokens. Leave GPU-heavy applications closed for long sessions. Free VRAM fell to 112 MiB in testing. See the [512K comparison](#higher-context-comparison-2026-12-30) for performance and memory measurements.
+- **Idle unloading.** The router unloads idle models after one hour.
+- **API.** Use Chat Completions at `http://127.0.0.1:8080/v1`. The web interface is at `http://127.0.0.1:8080/ui/`.
 
 ## Reproduce the installation
 
@@ -19,7 +25,16 @@ Follow the [shared setup](../../README.md#set-up-another-pc). Verify [model file
 - **Glimmer** uses both Meta INT4 directories including the assistant, the alesha-pro vector and [its metadata](glimmer-uncensored.json). Use QEngine's bundled Python. The GPU pool is 6 GB with up to 9 GB of host memory for idle chats and eight slots.
 - **Qwen4 and Swift** use both GGUF shards and the matching BF16 projector from each of the unsloth and ukisai repositories. Keep the shared RadixArk DFlash 2 drafter and both OS-Software LoRAs referenced in the YAML. Use the Windows cu134 build of seppia 0.7.0.
 
-## Earlier measurements, 2026-12-29
+### Runtime dependencies
+
+| Runtime | Windows requirements | Additional dependencies |
+| --- | --- | --- |
+| QEngine 2.7.2 | NVIDIA driver with CUDA 13.1 or newer, Visual C++ x64 Redistributable | Python is bundled. AV1 video needs FFmpeg |
+| seppia 0.7.0 | NVIDIA driver with CUDA 13, Visual C++ x64 Redistributable | None |
+
+The [shared requirements](../../README.md#runtime-dependencies) also apply.
+
+## Earlier measurements (2026-12-29)
 
 These trials included a previous Basalt-Ada configuration. The active runtime table above supersedes the earlier selections.
 
@@ -64,7 +79,7 @@ Three codes were embedded at about 5%, 50% and 95% of random filler. The stock r
 - Cleanup removed the unused Basalt-4090, Basalt-RTX40 and seppia 0.8.7 directories, test ZIPs and temporary uv tool and cache. E: free space increased by 5.38 GiB.
 - After removing the alternate configuration, the active YAML passed validation. Model benchmarks were not repeated because the active settings were unchanged.
 
-## Higher-context comparison, 2026-12-30
+## Higher-context comparison (2026-12-30)
 
 The comparison used isolated test configurations before the selected settings were activated. For 512K, the best sustained decode in this round came from seppia 0.7.0 using the 3090's Qwen definitions with IQ4_XS, seal4, DFlash 2 and vision. All four IDs passed. The tradeoffs are a weight reload between variants, more host memory use and little space for other GPU workloads.
 
@@ -88,13 +103,13 @@ One trial per row, same desktop, unchanged 450 W limit, temperature zero, seed 4
 - **Scope.** These are single-request screening measurements. No full quality evaluation, concurrent stress test, power tuning or Glimmer retest. The first NVFP4 warmups stopped due to argument splitting and were rerun with explicit arguments. Local harness and evidence are in `testing/context30.py` and `logs/2026-12-30/`, including the verified STQ file metadata in `stq.json`.
 - **Image checks.** The first seppia adapter image calls sent malformed message lists. Both LoRA IDs passed the corrected PNG, JPEG, GIF and transparent WebP checks in `media512`. The two STQ IDs also passed the short image checks. All test routers were unloaded and stopped.
 
-## Activation and cleanup, 2026-12-30
+## Activation and cleanup (2026-12-30)
 
 Activated the tested seppia 0.7.0 definitions for Qwen4 and Swift at 524,288 tokens. The Glimmer section and steering metadata are unchanged. Removed the superseded 4090 Basalt configs, local Basalt packs, two Basalt-only vectors, the Ada runtime and its private Python installation. Free space on E: increased by 113.1 GiB. Other PCs retain their profile definitions and download catalog entries.
 
 After cleanup the router validated the YAML and the launcher detected the 4090. All six IDs returned 323 for 17 × 19 through an isolated router. Switching from stock to LoRA took 43.2 s for Qwen4 and 43.1 s for Swift, including the reply. Glimmer switched in 0.16 s. Unload succeeded. The identical 512K definitions had already passed the near-limit checks above, so those checks and the unchanged Glimmer benchmarks were not repeated. Local evidence is under `logs/2026-12-30/activation/` and `logs/2026-12-30/active512/`. The prior configuration backup requires downloading the removed Basalt dependencies again to run.
 
-## Glimmer cache and loaded power limit, 2026-12-30
+## Glimmer cache and loaded power limit (2026-12-30)
 
 **Decision.** Match the 3090's Glimmer pool, host cache and eight slots. Keep 1,048,576 tokens per conversation. Use 350 W across all six IDs when a backend is loaded. On the three standard models together, the same mix of requests took 79.86 s and 25.78 kJ at 350 W versus 75.90 s and 28.01 kJ at 450 W. That saved 7.9% GPU energy for 5.2% more time. At 300 W the same work took 84.91 s and 24.61 kJ. Glimmer prefill slowed by 25% there, while 350 W kept generation within 1% of stock on each model. Workloads dominated by long new prompts pay the largest time cost.
 
@@ -139,7 +154,7 @@ The software power cap was active during part of each run. No sampled thermal sl
 
 **Reproduction and rollback.** Ignored evidence is in `logs/2026-12-30-power/` with the original files in `baseline/`. Scripts are under `testing/` (`cache69.py`, `power4090.py`, `energy4090.py`, `native4090.py` and `replay4090.py`). To revert, exit the tray, remove only the 4090's `power_limit_watts`, set `GLIMMER_POOL_GB=5`, `GLIMMER_HOST_GB=4` and `unloadTimeout: 20`, then relaunch. If interrupted, check `nvidia-smi -i 0 --query-gpu=power.limit --format=csv` after closing the launcher. For this card's original 450 W setting, run `nvidia-smi -i 0 -pl 450` as administrator if needed.
 
-## Default reasoning measurements, 2026-12-30
+## Default reasoning measurements (2026-12-30)
 
 Each standard model ran three rounds through the Windows launcher at 350 W with its default reasoning settings. Each cell shows median tokens/s (min–max). Decode measures all generated tokens, including reasoning.
 

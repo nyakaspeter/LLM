@@ -3,7 +3,7 @@
     "rtx3090-24gb": {
       "display_name": "RTX 3090 24 GB",
       "gpu_name": "NVIDIA GeForce RTX 3090",
-      "power_limit_watts": 315,
+      "power_limit_watts": 300,
       "config": "rtx3090-24gb/llama-swap.yaml"
     },
     "rtx4090-24gb": {
