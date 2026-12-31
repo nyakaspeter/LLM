@@ -169,3 +169,16 @@ Added `qwen4-35b-a3b` and `swift-qwen4-35b-a3b`, each with an `-uncensored` alia
 ### `4af0e05` · Both PCs · Assistant rules and shorter README
 
 Added [AGENTS.md](AGENTS.md) with the standing rules for assistants. The release rules moved from the README to the top of this file, and engine format limits are now only in the profile notes. No migration is needed. Claude Code ignores `AGENTS.md` if the repository or a folder above it has a `CLAUDE.md`.
+
+## 2026-12-30
+
+### `cdffb19` · RTX 4090 · New 24 GB profile
+
+Added `rtx4090-24gb` with the same six model IDs, engines and context sizes as the RTX 3090 and a 350 W limit. The shared [OPTIMIZATION.md](OPTIMIZATION.md) gained selection priorities, speed targets and test planning. Existing RTX 3090 and RTX 5090 installations need no migration.
+
+## 2026-12-31
+
+### `a0d0256` · All PCs · 300 W on the RTX 3090 and new profile notes
+
+- **RTX 3090.** `power_limit_watts` went from 315 to 300. Restart the tray to apply it. To keep the previous limit, set the value back to 315. Models, runtimes and IDs are unchanged.
+- **All PCs.** Each profile's notes moved from `OPTIMIZATION.md` to `PROFILE.md` in the same folder and now share one layout. Engine dependencies moved there from the README. Transfer unpushed edits from the old file and update local links or scripts. The shared [OPTIMIZATION.md](OPTIMIZATION.md) in the repository root keeps its name.
