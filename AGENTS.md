@@ -2,6 +2,7 @@
 
 This repo runs local models on single-GPU Windows PCs. Each PC has its own profile under `profiles/<id>/`, matched by GPU name in [profiles/profiles.json](profiles/profiles.json).
 
+- **Pull first.** Before starting any work in this repo, run `git pull --ff-only` and read the new commits. If it fails or local edits are in the way, keep the local work and tell the user before continuing.
 - **Models, runtimes or presets.** Before changing or testing them, read [OPTIMIZATION.md](OPTIMIZATION.md) and the `PROFILE.md` of this PC's profile. Follow the shared procedure and record the results in the profile.
 - **Updating a PC.** Follow [Update an existing PC](README.md#update-an-existing-pc) and the matching [changelog](CHANGELOG.md) entries.
 - **Launcher.** Read [app/README.md](app/README.md) before changing anything in `app/`.
