@@ -170,3 +170,7 @@ Each standard model ran three rounds through the Windows launcher at 350 W with 
 - All nine retrieval answers were ZINC. The three prompt hashes matched across models and rounds. Glimmer processed 131,091 fresh tokens after 149 cached template tokens. Both seppia models processed 131,111 with no reuse. Swift's third prefill fell to 13,926 tok/s and is included.
 - Measured requests held the configured cap. Peak sampled temperature was 63.7 °C with no thermal or power-brake events. Minimum free VRAM was 521 MiB during measured requests. Available RAM fell to 2,889 MiB during the run. All six seppia loads reduced automatic host KV parking to fit memory. The launcher restored 450 W on every unload and exit.
 - Local evidence and machine inventory are in `logs/2026-12-30-standard-default/`. Use `testing/standard-default.py` and `testing/score-default.py` for the request and scoring logic. The interrupted run with an explicit reasoning override was excluded. No changes to the runtime profile, capacity retest, variant tests or cross-PC ranking.
+
+## Model IDs as labels (2027-01-01)
+
+Use model IDs as labels for all presets. In a temporary config, llama-swap 286 applied one Glimmer display name to both variants. We removed the Qwen4 and Swift display names for consistency. The router validated the YAML and an isolated `/v1/models` check returned all six existing IDs without custom names. We skipped model loads and inference benchmarks because only labels changed.

@@ -510,6 +510,10 @@ At 300 W the same work took 2.3% more time and 2.3% less GPU energy, with about 
 
 Not tested: 350 W, long contexts, the uncensored IDs, and noise or temperature under continuous load. Through the tray with Swift, the limit went from 350 to 300 W on load and back to 350 W on exit. Script: `testing/power1231/sweep.mjs`; results: `logs/2026-12-31-power/`.
 
+## Model IDs as labels (2027-01-01)
+
+Removed the Qwen4 and Swift display names to match Glimmer. On the RTX 4090 PC, llama-swap 286 validated the 3090 YAML and returned all six existing IDs without custom names at `/v1/models`. No models were loaded or benchmarked for this label change.
+
 ## Retired NInfer experiments
 
 The December 12 migration retired all eight Qwen3.8 and Swift 1.5 presets. The following notes describe the October setup. References to current presets, old launchers and download locations apply only to those dated runs.
